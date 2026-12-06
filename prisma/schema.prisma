@@ -1,0 +1,289 @@
+// VitalPlate — Prisma schema
+// Postgres + pgvector. See prisma/migrations/*_init/migration.sql for the
+// `vector` extension, the 1536-dim embedding column index and the HNSW index,
+// which Prisma's schema language cannot express directly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth.js v5 models (database sessions)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts           Account[]
+  sessions           Session[]
+  healthProfile      HealthProfile?
+  foodLogs           FoodLog[]
+  mealTemplates      MealTemplate[]
+  supplements        Supplement[]
+  supplementLogs     SupplementLog[]
+  workoutLogs        WorkoutLog[]
+  hydrationLogs      HydrationLog[]
+  sleepLogs          SleepLog[]
+  weightLogs         WeightLog[]
+  scanHistory        ScanHistory[]
+  interactionHistory InteractionHistory[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Safety profile
+// ---------------------------------------------------------------------------
+
+model HealthProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  medications   String[] @default([])
+  allergies     String[] @default([])
+  sensitivities String[] @default([])
+  profileHash   String   @default("")
+  /// Daily nutrition targets. Editable from the Nutrition tab.
+  calorieGoal   Int      @default(2000)
+  proteinGoal   Int      @default(120)
+  carbsGoal     Int      @default(250)
+  fatGoal       Int      @default(70)
+  /// Daily water target, in millilitres.
+  hydrationGoalMl Int    @default(2500)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([profileHash])
+}
+
+// ---------------------------------------------------------------------------
+// Nutrition
+// ---------------------------------------------------------------------------
+
+enum FoodSource {
+  MANUAL
+  TEMPLATE
+  SCANNER
+}
+
+model FoodLog {
+  id        String     @id @default(cuid())
+  userId    String
+  name      String
+  calories  Float      @default(0)
+  protein   Float      @default(0)
+  carbs     Float      @default(0)
+  fat       Float      @default(0)
+  source    FoodSource @default(MANUAL)
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model MealTemplate {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  calories  Float    @default(0)
+  protein   Float    @default(0)
+  carbs     Float    @default(0)
+  fat       Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Supplement {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs SupplementLog[]
+
+  @@unique([userId, name])
+}
+
+model SupplementLog {
+  id           String   @id @default(cuid())
+  userId       String
+  supplementId String
+  date         DateTime @db.Date
+  taken        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supplement Supplement @relation(fields: [supplementId], references: [id], onDelete: Cascade)
+
+  @@unique([supplementId, date])
+  @@index([userId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Workouts
+// ---------------------------------------------------------------------------
+
+model WorkoutLog {
+  id          String   @id @default(cuid())
+  userId      String
+  exercise    String
+  reps        Int?
+  sets        Int?
+  durationSec Int?
+  distanceKm  Float?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Extra trackers
+// ---------------------------------------------------------------------------
+
+model HydrationLog {
+  id        String   @id @default(cuid())
+  userId    String
+  amountMl  Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model SleepLog {
+  id        String   @id @default(cuid())
+  userId    String
+  hours     Float
+  /// Self-reported energy, 1 (drained) to 5 (energised).
+  energy    Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model WeightLog {
+  id        String   @id @default(cuid())
+  userId    String
+  weightKg  Float
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// AI history + semantic cache
+// ---------------------------------------------------------------------------
+
+enum RiskLevel {
+  SAFE
+  CAUTION
+  AVOID
+}
+
+model ScanHistory {
+  id          String   @id @default(cuid())
+  userId      String
+  barcode     String
+  productName String?
+  riskScore   Int?
+  verdict     String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model InteractionHistory {
+  id        String    @id @default(cuid())
+  userId    String
+  foodQuery String
+  riskLevel RiskLevel
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+enum AiCacheKind {
+  INTERACTION
+  BARCODE
+}
+
+model AiCacheEntry {
+  id          String                 @id @default(cuid())
+  kind        AiCacheKind
+  key         String
+  profileHash String
+  /// pgvector column. Prisma cannot read/write Unsupported fields; use raw SQL.
+  embedding   Unsupported("vector(1536)")?
+  resultJson  Json
+  createdAt   DateTime               @default(now())
+
+  @@index([kind, profileHash])
+  @@index([createdAt])
+}
