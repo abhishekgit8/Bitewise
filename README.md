@@ -1,4 +1,4 @@
-# VitalPlate
+# BiteWise
 
 A multi-user **personal health, nutrition and safety PWA**. Track meals,
 workouts and supplements; check food against your medications and allergies;
@@ -184,7 +184,7 @@ Validated with zod in `src/lib/env.ts`.
 | `OPENROUTER_MODEL` | no | Defaults to `openrouter/free` |
 | `OPENROUTER_BASE_URL` | no | Empty ⇒ `https://openrouter.ai/api/v1`; set for a gateway or local mock |
 | `OPENROUTER_EMBEDDING_MODEL` | no | Empty ⇒ L3 semantic cache disabled |
-| `OFF_USER_AGENT` | yes | Descriptive UA for Open Food Facts, e.g. `VitalPlate/1.0 (you@example.com)` |
+| `OFF_USER_AGENT` | yes | Descriptive UA for Open Food Facts, e.g. `BiteWise/1.0 (you@example.com)` |
 
 `.env` / `.env.local` are gitignored; `.env.example` is the committed
 template. Never put real secrets in the repo.
@@ -473,7 +473,7 @@ from the sketch.
 2. **Set the environment variables** from the table above for Production,
    Preview and Development. `DATABASE_URL` is the pooled Neon string;
    `DIRECT_URL` is the direct string. Set `AUTH_URL` to the deployed HTTPS
-   origin (e.g. `https://vitalplate.example.com`) and use a real
+   origin (e.g. `https://bitewise.example.com`) and use a real
    `AUTH_SECRET` (`openssl rand -base64 32`).
 3. **Google OAuth:** in the Google Cloud console add
    `https://<your-domain>/api/auth/callback/google` as an authorised redirect

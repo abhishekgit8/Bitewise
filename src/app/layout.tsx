@@ -4,16 +4,16 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "VitalPlate",
-    template: "%s · VitalPlate",
+    default: "BiteWise",
+    template: "%s · BiteWise",
   },
   description:
     "Personal health, nutrition and food-safety companion. Track meals, workouts and supplements, and check food against your medications and allergies.",
-  applicationName: "VitalPlate",
+  applicationName: "BiteWise",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "VitalPlate",
+    title: "BiteWise",
     statusBarStyle: "default",
   },
   formatDetection: {

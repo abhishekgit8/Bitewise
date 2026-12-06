@@ -81,7 +81,7 @@ export function InstallPrompt() {
 
   return (
     <aside
-      aria-label="Install VitalPlate"
+      aria-label="Install BiteWise"
       className="fixed inset-x-3 bottom-24 z-40 rounded-2xl border border-brand-200 bg-white p-4 shadow-lg lg:bottom-4 lg:left-auto lg:right-4 lg:w-96"
     >
       <div className="flex items-start gap-3">
@@ -94,7 +94,7 @@ export function InstallPrompt() {
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-zinc-900">
-            Keep VitalPlate on your home screen
+            Keep BiteWise on your home screen
           </p>
           {mode === "ios" ? (
             <p className="mt-1 text-xs leading-5 text-zinc-600">

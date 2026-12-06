@@ -42,7 +42,7 @@ function warnOnce(context: string, error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   // Never log keys that contain user data; only the failure context.
   console.warn(
-    `[vitalplate] Redis unavailable (${context}); continuing without L2 cache. ${message}`,
+    `[bitewise] Redis unavailable (${context}); continuing without L2 cache. ${message}`,
   );
 }
 
@@ -126,7 +126,7 @@ function getLimiter(): Ratelimit | null {
     limiter = new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(15, "1 h"),
-      prefix: "vitalplate:rl:ai",
+      prefix: "bitewise:rl:ai",
     });
   }
   return limiter;

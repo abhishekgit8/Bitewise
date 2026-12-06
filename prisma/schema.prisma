@@ -1,4 +1,4 @@
-// VitalPlate — Prisma schema
+// BiteWise — Prisma schema
 // Postgres + pgvector. See prisma/migrations/*_init/migration.sql for the
 // `vector` extension, the 1536-dim embedding column index and the HNSW index,
 // which Prisma's schema language cannot express directly.

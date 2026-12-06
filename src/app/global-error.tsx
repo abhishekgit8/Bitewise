@@ -38,7 +38,7 @@ export default function GlobalError({
             boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
           }}
         >
-          <h1 style={{ margin: 0, fontSize: "1.25rem" }}>VitalPlate needs a refresh</h1>
+          <h1 style={{ margin: 0, fontSize: "1.25rem" }}>BiteWise needs a refresh</h1>
           <p style={{ marginTop: "0.5rem", fontSize: "0.875rem", lineHeight: 1.6, color: "#52525b" }}>
             The app failed to start this screen. Your saved data is safe. Reload
             to continue.

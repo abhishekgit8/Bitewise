@@ -6,7 +6,7 @@
 
 ## 1. Project Overview
 
-**VitalPlate** (working name) is a multi-user **Personal Health, Nutrition & Safety PWA**.
+**BiteWise** is a multi-user **Personal Health, Nutrition & Safety PWA**.
 
 - Framework: **Next.js (App Router)**, **TypeScript (strict)**, **Tailwind CSS**
 - Hosting: **Vercel** (serverless, so every route must be stateless)
@@ -37,7 +37,7 @@
 
 ### Known gotchas (handle these, do not discover them late)
 - **Serwist + Next 16:** Next 16 uses Turbopack by default and `@serwist/next` needs webpack. Use `next build --webpack` (and `next dev --webpack` if the SW is needed in dev), or disable the SW in dev. Document the chosen scripts in the README.
-- **Open Food Facts** requires a descriptive `User-Agent` header (e.g. `VitalPlate/1.0 (contact@example.com)`). Always send it.
+- **Open Food Facts** requires a descriptive `User-Agent` header (e.g. `BiteWise/1.0 (contact@example.com)`). Always send it.
 - **Camera access** (`html5-qrcode`) only works on HTTPS or localhost. Show a friendly permission-denied state and always provide manual barcode entry.
 - **`openrouter/free`** may not support embeddings. Use a separate configurable `OPENROUTER_EMBEDDING_MODEL`. If embedding fails, **skip the L3 semantic cache silently** and continue to the LLM. L3 must never block a request.
 - **Prisma + serverless:** use a singleton client and a pooled `DATABASE_URL`, plus a `DIRECT_URL` for migrations. pgvector columns need `Unsupported("vector(1536)")` plus raw SQL for similarity queries.
@@ -58,7 +58,7 @@ UPSTASH_REDIS_REST_TOKEN=
 OPENROUTER_API_KEY=
 OPENROUTER_MODEL=openrouter/free
 OPENROUTER_EMBEDDING_MODEL=      # optional; if empty, L3 semantic cache is disabled
-OFF_USER_AGENT=VitalPlate/1.0 (you@example.com)
+OFF_USER_AGENT=BiteWise/1.0 (you@example.com)
 ```
 
 Provide a `.env.example`. The app must **fail fast with a clear message** if required vars are missing, except the optional ones above.

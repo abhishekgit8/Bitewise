@@ -201,7 +201,7 @@ export function InteractionChecker({
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <h2 className="font-semibold text-zinc-900">Check a food</h2>
       <p className="mt-1 text-sm leading-6 text-zinc-600">
-        Type a dish or snap a photo. VitalPlate compares it against the
+        Type a dish or snap a photo. BiteWise compares it against the
         medications and allergies in your safety profile.
       </p>
 

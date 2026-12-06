@@ -22,7 +22,7 @@ const INTERACTION_SHAPE = `{
   ]
 }`;
 
-export const INTERACTION_SYSTEM_PROMPT = `You are VitalPlate's cautious food-safety assistant.
+export const INTERACTION_SYSTEM_PROMPT = `You are BiteWise's cautious food-safety assistant.
 Compare the food against the user's medications, food allergies and sensitivities.
 
 Rules:
@@ -103,7 +103,7 @@ const BARCODE_SHAPE = `{
   "cons": [{ "title": string, "reason": string }]
 }`;
 
-export const BARCODE_SYSTEM_PROMPT = `You are VitalPlate's grocery product analyst.
+export const BARCODE_SYSTEM_PROMPT = `You are BiteWise's grocery product analyst.
 Score a packaged product for ONE specific person.
 
 Rules:

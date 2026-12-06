@@ -42,7 +42,7 @@ type View =
   | { kind: "not_found"; code: string }
   | { kind: "error"; code: string };
 
-const READER_ID = "vitalplate-barcode-reader";
+const READER_ID = "bitewise-barcode-reader";
 
 const NUTRIENT_ROWS: Array<{ key: string; label: string; unit: string }> = [
   { key: "energy-kcal_100g", label: "Energy", unit: "kcal" },
@@ -435,7 +435,7 @@ export function BarcodeScanner({
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <h2 className="font-semibold text-zinc-900">Scan a grocery barcode</h2>
       <p className="mt-1 text-sm leading-6 text-zinc-600">
-        Point your camera at the barcode or type the digits. VitalPlate looks up
+        Point your camera at the barcode or type the digits. BiteWise looks up
         the product, then scores it against your safety profile.
       </p>
 

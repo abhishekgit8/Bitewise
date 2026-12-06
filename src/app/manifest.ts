@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "VitalPlate — Nutrition & Food Safety",
-    short_name: "VitalPlate",
+    name: "BiteWise — Nutrition & Food Safety",
+    short_name: "BiteWise",
     description:
       "Track nutrition, workouts and supplements, and check food against your medications and allergies.",
     start_url: "/",

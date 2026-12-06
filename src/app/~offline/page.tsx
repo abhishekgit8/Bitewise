@@ -11,7 +11,7 @@ export default function OfflinePage() {
         </p>
         <h1 className="mt-3 text-xl font-semibold">You&apos;re offline</h1>
         <p className="mt-2 text-sm leading-6 text-zinc-600">
-          VitalPlate needs a connection for anything new. Pages you already
+          BiteWise needs a connection for anything new. Pages you already
           visited still work, and nothing you typed is lost.
         </p>
         <p className="mt-4 text-xs text-zinc-500">

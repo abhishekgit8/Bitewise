@@ -14,7 +14,7 @@ const REASON_COPY: Record<AiSleepingReason, string> = {
   timeout:
     "The AI took too long to answer. Your request is safe — retry whenever you're ready.",
   error:
-    "The AI hit a small snag. Nothing was lost, and the rest of VitalPlate keeps working.",
+    "The AI hit a small snag. Nothing was lost, and the rest of BiteWise keeps working.",
 };
 
 type AiSleepingStateProps = {

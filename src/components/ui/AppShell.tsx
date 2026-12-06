@@ -43,7 +43,7 @@ function Brand() {
         <Leaf className="size-5" aria-hidden="true" />
       </span>
       <span className="text-lg font-semibold tracking-tight text-zinc-900">
-        VitalPlate
+        BiteWise
       </span>
     </Link>
   );

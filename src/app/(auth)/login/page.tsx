@@ -58,7 +58,7 @@ export default async function LoginPage({
         <span className="grid size-10 place-items-center rounded-xl bg-brand-600 text-white">
           <Leaf className="size-5" aria-hidden="true" />
         </span>
-        <span className="text-xl font-semibold tracking-tight">VitalPlate</span>
+        <span className="text-xl font-semibold tracking-tight">BiteWise</span>
       </div>
 
       <h1 className="mt-8 text-2xl font-semibold tracking-tight">
@@ -115,7 +115,7 @@ export default async function LoginPage({
       </form>
 
       <p className="mt-6 text-xs leading-5 text-zinc-500">
-        By continuing you agree to use VitalPlate as an informational tool only.
+        By continuing you agree to use BiteWise as an informational tool only.
         It is not a medical device and does not replace your doctor or
         pharmacist.
       </p>

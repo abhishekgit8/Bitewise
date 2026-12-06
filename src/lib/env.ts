@@ -69,7 +69,7 @@ const envSchema = z.object({
   // --- Open Food Facts ----------------------------------------------------
   OFF_USER_AGENT: z
     .string()
-    .min(1, "OFF_USER_AGENT is required (e.g. VitalPlate/1.0 (you@example.com))"),
+    .min(1, "OFF_USER_AGENT is required (e.g. BiteWise/1.0 (you@example.com))"),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -85,7 +85,7 @@ function loadEnv(): Env {
     throw new Error(
       [
         "",
-        "[VitalPlate] Invalid environment configuration.",
+        "[BiteWise] Invalid environment configuration.",
         details,
         "",
         "Copy .env.example to .env.local and fill in the missing values.",

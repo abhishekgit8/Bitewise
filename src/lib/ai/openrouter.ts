@@ -81,7 +81,7 @@ async function callOnce(messages: ChatMessage[]): Promise<CompletionAttempt> {
         Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
         "content-type": "application/json",
         "HTTP-Referer": env.AUTH_URL,
-        "X-Title": "VitalPlate",
+        "X-Title": "BiteWise",
       },
       body: JSON.stringify({
         model: env.OPENROUTER_MODEL,
@@ -172,7 +172,7 @@ export async function createEmbedding(text: string): Promise<number[] | null> {
         Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
         "content-type": "application/json",
         "HTTP-Referer": env.AUTH_URL,
-        "X-Title": "VitalPlate",
+        "X-Title": "BiteWise",
       },
       body: JSON.stringify({
         model: env.OPENROUTER_EMBEDDING_MODEL,

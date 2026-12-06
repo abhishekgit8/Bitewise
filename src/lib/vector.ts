@@ -55,7 +55,7 @@ export async function findSimilarAiEntry(
 ): Promise<SimilarAiEntry | null> {
   const reason = skipReason(embedding);
   if (reason) {
-    console.warn(`[vitalplate] L3 cache skipped: ${reason}.`);
+    console.warn(`[bitewise] L3 cache skipped: ${reason}.`);
     return null;
   }
 
@@ -86,7 +86,7 @@ export async function findSimilarAiEntry(
     };
   } catch (error) {
     console.warn(
-      "[vitalplate] pgvector lookup failed; skipping L3 cache.",
+      "[bitewise] pgvector lookup failed; skipping L3 cache.",
       error instanceof Error ? error.message : String(error),
     );
     return null;
@@ -112,7 +112,7 @@ export async function storeAiEntry({
 }): Promise<void> {
   const reason = skipReason(embedding);
   if (reason) {
-    console.warn(`[vitalplate] L3 store skipped: ${reason}.`);
+    console.warn(`[bitewise] L3 store skipped: ${reason}.`);
     return;
   }
 
@@ -128,7 +128,7 @@ export async function storeAiEntry({
     `;
   } catch (error) {
     console.warn(
-      "[vitalplate] pgvector store failed; continuing without L3 write.",
+      "[bitewise] pgvector store failed; continuing without L3 write.",
       error instanceof Error ? error.message : String(error),
     );
   }
