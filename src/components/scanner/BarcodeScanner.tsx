@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Html5Qrcode as Html5QrcodeType } from "html5-qrcode";
 import {
-  AlertTriangle,
   Barcode,
   Camera,
   CheckCircle2,
@@ -13,13 +12,17 @@ import {
   Plus,
   ScanLine,
   ShieldAlert,
-  ThumbsDown,
-  ThumbsUp,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { AiSleepingState } from "@/components/ai/AiSleepingState";
 import type { AiSleepingReason } from "@/components/ai/AiSleepingState";
+import { Button } from "@/components/ui/Button";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Gauge } from "@/components/ui/Gauge";
+import { ProsCons } from "@/components/ui/ProsCons";
+import { useToast } from "@/components/ui/Toast";
 import { postJson } from "@/lib/client";
 import type {
   BarcodeAnalysis,
@@ -88,29 +91,31 @@ function ProductData({ product }: { product: BarcodeProduct }) {
             alt={product.name}
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="size-24 shrink-0 rounded-xl border border-zinc-200 bg-white object-contain"
+            className="size-24 shrink-0 rounded-2xl border border-line bg-surface object-contain"
           />
         ) : (
-          <div className="flex size-24 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-400">
+          <div className="flex size-24 shrink-0 items-center justify-center rounded-2xl border border-line bg-surface-muted text-ink-muted">
             <ImageOff className="size-6" aria-hidden="true" />
           </div>
         )}
         <div className="min-w-0">
-          <p className="font-semibold leading-6 text-zinc-900">{product.name}</p>
+          <p className="font-display text-base font-bold leading-6 text-ink">
+            {product.name}
+          </p>
           {product.brand ? (
-            <p className="text-sm text-zinc-500">{product.brand}</p>
+            <p className="text-sm text-ink-muted">{product.brand}</p>
           ) : null}
-          <p className="mt-1 font-mono text-[11px] text-zinc-500">
+          <p className="mt-1 font-mono text-[11px] text-ink-muted">
             {product.barcode}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {product.nutriscore ? (
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+              <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
                 Nutri-Score {product.nutriscore}
               </span>
             ) : null}
             {product.nova !== null ? (
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+              <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
                 NOVA {product.nova}
               </span>
             ) : null}
@@ -119,13 +124,13 @@ function ProductData({ product }: { product: BarcodeProduct }) {
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold text-zinc-900">Ingredients</h3>
+        <h3 className="text-sm font-bold text-ink">Ingredients</h3>
         {product.ingredientsText ? (
-          <p className="mt-1 text-sm leading-6 text-zinc-600">
+          <p className="mt-1 text-sm leading-6 text-ink-soft">
             {product.ingredientsText}
           </p>
         ) : (
-          <p className="mt-1 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="status-caution mt-1 rounded-xl border px-3 py-2 text-sm">
             This product does not list ingredients, so the risk score is less
             certain. Check the package before relying on it.
           </p>
@@ -137,7 +142,7 @@ function ProductData({ product }: { product: BarcodeProduct }) {
           {product.allergens.map((allergen) => (
             <span
               key={`allergen-${allergen}`}
-              className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700"
+              className="status-danger rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
             >
               Allergen: {allergen}
             </span>
@@ -145,7 +150,7 @@ function ProductData({ product }: { product: BarcodeProduct }) {
           {product.additives.map((additive) => (
             <span
               key={`additive-${additive}`}
-              className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] text-zinc-600"
+              className="rounded-full border border-line bg-surface-muted px-2.5 py-0.5 text-[11px] text-ink-soft"
             >
               Additive: {additive}
             </span>
@@ -154,22 +159,20 @@ function ProductData({ product }: { product: BarcodeProduct }) {
       ) : null}
 
       <div>
-        <h3 className="text-sm font-semibold text-zinc-900">
-          Nutrition per 100 g
-        </h3>
+        <h3 className="text-sm font-bold text-ink">Nutrition per 100 g</h3>
         {nutrientRows.length === 0 ? (
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-ink-muted">
             Nutrition data isn&apos;t available for this product.
           </p>
         ) : (
           <table className="mt-1 w-full text-sm">
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-line">
               {nutrientRows.map((row) => (
                 <tr key={row.key}>
-                  <th className="py-1.5 text-left font-normal text-zinc-600">
+                  <th className="py-1.5 text-left font-normal text-ink-soft">
                     {row.label}
                   </th>
-                  <td className="py-1.5 text-right font-medium text-zinc-900">
+                  <td className="py-1.5 text-right font-semibold text-ink">
                     {product.nutriments[row.key]} {row.unit}
                   </td>
                 </tr>
@@ -179,8 +182,9 @@ function ProductData({ product }: { product: BarcodeProduct }) {
         )}
 
         {product.nutrition.perServing ? (
-          <p className="mt-2 text-xs text-zinc-500">
-            Per serving{product.nutrition.servingLabel
+          <p className="mt-2 text-xs text-ink-muted">
+            Per serving
+            {product.nutrition.servingLabel
               ? ` (${product.nutrition.servingLabel})`
               : ""}
             : {product.nutrition.perServing.calories} kcal ·{" "}
@@ -197,8 +201,8 @@ function ProductData({ product }: { product: BarcodeProduct }) {
 function Alerts({ alerts }: { alerts: BarcodeAnalysis["alerts"] }) {
   if (alerts.length === 0) return null;
   return (
-    <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-rose-800">
+    <div className="status-danger rounded-2xl border p-4">
+      <h3 className="flex items-center gap-2 font-display text-sm font-bold">
         <ShieldAlert className="size-4" aria-hidden="true" />
         Alerts for your profile
       </h3>
@@ -206,71 +210,15 @@ function Alerts({ alerts }: { alerts: BarcodeAnalysis["alerts"] }) {
         {alerts.map((alert, index) => (
           <li key={`${alert.ingredient}-${index}`} className="text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+              <span className="rounded-full border border-current/30 bg-surface/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
                 {ALERT_LABEL[alert.type]}
               </span>
-              <span className="font-semibold text-rose-900">
-                {alert.ingredient}
-              </span>
+              <span className="font-bold">{alert.ingredient}</span>
             </div>
-            <p className="mt-0.5 leading-6 text-rose-800">{alert.reason}</p>
+            <p className="mt-0.5 leading-6">{alert.reason}</p>
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-function ProsCons({
-  pros,
-  cons,
-}: {
-  pros: BarcodeAnalysis["pros"];
-  cons: BarcodeAnalysis["cons"];
-}) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
-          <ThumbsUp className="size-4" aria-hidden="true" />
-          Pros
-        </h3>
-        {pros.length === 0 ? (
-          <p className="mt-2 text-sm text-emerald-800/80">
-            No standout pros for this product.
-          </p>
-        ) : (
-          <ul className="mt-2 space-y-2">
-            {pros.map((item, index) => (
-              <li key={`${item.title}-${index}`} className="text-sm">
-                <p className="font-semibold text-emerald-900">{item.title}</p>
-                <p className="leading-6 text-emerald-800">{item.reason}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-amber-800">
-          <ThumbsDown className="size-4" aria-hidden="true" />
-          Cons
-        </h3>
-        {cons.length === 0 ? (
-          <p className="mt-2 text-sm text-amber-800/80">
-            Nothing notable to flag.
-          </p>
-        ) : (
-          <ul className="mt-2 space-y-2">
-            {cons.map((item, index) => (
-              <li key={`${item.title}-${index}`} className="text-sm">
-                <p className="font-semibold text-amber-900">{item.title}</p>
-                <p className="leading-6 text-amber-800">{item.reason}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </div>
   );
 }
@@ -281,6 +229,7 @@ export function BarcodeScanner({
   profileIncomplete: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [view, setView] = useState<View>({ kind: "idle" });
   const [manualCode, setManualCode] = useState("");
   const [scanError, setScanError] = useState<string | null>(null);
@@ -419,6 +368,7 @@ export function BarcodeScanner({
         },
       });
       setLogged(true);
+      toast.show("Added to today's nutrition.");
       router.refresh();
     } catch (error) {
       setLogError(
@@ -432,21 +382,33 @@ export function BarcodeScanner({
   const busy = view.kind === "loading";
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <h2 className="font-semibold text-zinc-900">Scan a grocery barcode</h2>
-      <p className="mt-1 text-sm leading-6 text-zinc-600">
+    <Card accent="scanner" hero>
+      <CardTitle
+        icon={
+          <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+            <Barcode
+              className="size-4 text-[var(--accent)]"
+              aria-hidden="true"
+            />
+          </span>
+        }
+      >
+        Scan a grocery barcode
+      </CardTitle>
+      <p className="mt-1 text-sm leading-6 text-ink-soft">
         Point your camera at the barcode or type the digits. BiteWise looks up
         the product, then scores it against your safety profile.
       </p>
 
-      <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+      <p className="mt-3 flex items-start gap-2 rounded-2xl border border-line bg-surface-soft px-4 py-3 text-xs leading-5 text-ink-muted">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         AI-assisted informational guidance, not medical advice. Always read the
         packaging and consult your doctor or pharmacist about medication and
         allergy risks.
       </p>
 
       {profileIncomplete ? (
-        <p className="mt-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+        <p className="mt-3 rounded-2xl border border-line bg-[var(--accent-soft)] px-4 py-3 text-sm leading-6 text-[var(--accent-ink)]">
           Your safety profile is empty, so this score is generic. Add your
           medications and allergies in the Food check tab for a tailored result.
         </p>
@@ -454,26 +416,26 @@ export function BarcodeScanner({
 
       <div className="mt-4 flex flex-wrap gap-2">
         {scanning ? (
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => setScanning(false)}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800"
           >
             <X className="size-4" aria-hidden="true" />
             Stop camera
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="accent"
             onClick={() => {
               setScanError(null);
               setScanning(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
           >
             <Camera className="size-4" aria-hidden="true" />
             Scan with camera
-          </button>
+          </Button>
         )}
       </div>
 
@@ -481,26 +443,26 @@ export function BarcodeScanner({
         <div className="mt-3">
           <div
             id={READER_ID}
-            className="mx-auto w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-black"
+            className="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-black"
           />
-          <p className="mt-2 text-center text-xs text-zinc-500">
+          <p className="mt-2 text-center text-xs text-ink-muted">
             Hold the barcode steady inside the frame.
           </p>
         </div>
       ) : null}
 
       <form
-        className="mt-4 flex flex-col gap-2 sm:flex-row"
+        className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           void lookup(manualCode);
         }}
       >
-        <label className="flex-1 text-xs font-medium text-zinc-600">
+        <label className="flex-1 text-xs font-semibold text-ink-soft">
           Barcode digits
           <div className="relative mt-1">
             <Barcode
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
               aria-hidden="true"
             />
             <input
@@ -511,62 +473,60 @@ export function BarcodeScanner({
               onChange={(event) => setManualCode(event.target.value)}
               maxLength={20}
               placeholder="e.g. 3017620422003"
-              className="w-full rounded-lg border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm text-zinc-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="min-h-11 w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
             />
           </div>
         </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Button type="submit" variant="secondary" disabled={busy}>
           {busy ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : (
             <ScanLine className="size-4" aria-hidden="true" />
           )}
           {busy ? "Looking up…" : "Look up"}
-        </button>
+        </Button>
       </form>
 
       {scanError ? (
         <p
           role="alert"
-          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger animate-pop mt-3 rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {scanError}
         </p>
       ) : null}
 
       {view.kind === "not_found" ? (
-        <div className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-          <p className="text-sm font-medium text-zinc-900">
+        <div className="mt-5 rounded-2xl border border-line bg-surface-soft p-4">
+          <p className="text-sm font-bold text-ink">
             We couldn&apos;t find barcode {view.code} in Open Food Facts yet.
           </p>
-          <p className="mt-1 text-sm leading-6 text-zinc-600">
-            Try another product, or add it manually below. As a community
-            database, some regional products are still missing.
+          <p className="mt-1 text-sm leading-6 text-ink-soft">
+            Try another product. As a community database, some regional products
+            are still missing.
           </p>
         </div>
       ) : null}
 
       {view.kind === "error" ? (
-        <div className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-          <p className="text-sm font-medium text-zinc-900">
+        <div className="mt-5 rounded-2xl border border-line bg-surface-soft p-4">
+          <p className="text-sm font-bold text-ink">
             We couldn&apos;t reach the product database.
           </p>
-          <p className="mt-1 text-sm leading-6 text-zinc-600">
-            Your barcode is saved in the box above. Check your connection and
-            try again.
+          <p className="mt-1 text-sm leading-6 text-ink-soft">
+            Your barcode is saved in the box above. Check your connection and try
+            again.
           </p>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-3"
             onClick={() => void lookup(view.code)}
-            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
           >
             <ScanLine className="size-4" aria-hidden="true" />
             Retry lookup
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -577,12 +537,12 @@ export function BarcodeScanner({
             onRetry={() => void lookup(view.code)}
           >
             {view.product ? (
-              <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              <Card className="bg-surface">
+                <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-ink-muted">
                   Product data (AI score unavailable)
                 </p>
                 <ProductData product={view.product} />
-              </div>
+              </Card>
             ) : null}
           </AiSleepingState>
         </div>
@@ -592,7 +552,7 @@ export function BarcodeScanner({
         <div className="mt-5 space-y-4" aria-live="polite">
           <Alerts alerts={view.result.analysis.alerts} />
 
-          <div className="rounded-2xl border border-zinc-200 p-4">
+          <div className="rounded-2xl border border-line bg-surface-soft p-4">
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
               <Gauge
                 score={view.result.analysis.riskScore}
@@ -600,29 +560,37 @@ export function BarcodeScanner({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-semibold text-zinc-900">
+                  <h3 className="font-display text-base font-bold text-ink">
                     {view.result.product.name}
                   </h3>
                   {view.result.cached ? (
-                    <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                    <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
                       Cached
                     </span>
                   ) : null}
                 </div>
                 {view.result.product.brand ? (
-                  <p className="text-sm text-zinc-500">
+                  <p className="text-sm text-ink-muted">
                     {view.result.product.brand}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-ink-muted">
                   Higher score = better fit for your profile.
                 </p>
 
-                <button
+                {view.result.aiUnavailable ? (
+                  <p className="mt-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs leading-5 text-ink-muted">
+                    The AI explanation is unavailable right now. This result
+                    uses rule-based allergy and interaction checks only.
+                  </p>
+                ) : null}
+
+                <Button
                   type="button"
+                  variant="accent"
+                  className="mt-3"
                   onClick={() => void logToNutrition(view.result.product)}
                   disabled={logging || logged}
-                  className="mt-3 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {logging ? (
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -632,9 +600,11 @@ export function BarcodeScanner({
                     <Plus className="size-4" aria-hidden="true" />
                   )}
                   {logged ? "Logged to today" : "Log to today's nutrition"}
-                </button>
+                </Button>
                 {logError ? (
-                  <p className="mt-2 text-xs text-rose-700">{logError}</p>
+                  <p className="mt-2 text-xs font-medium text-danger-ink">
+                    {logError}
+                  </p>
                 ) : null}
               </div>
             </div>
@@ -645,11 +615,11 @@ export function BarcodeScanner({
             cons={view.result.analysis.cons}
           />
 
-          <div className="rounded-2xl border border-zinc-200 p-4">
+          <div className="rounded-2xl border border-line bg-surface p-4">
             <ProductData product={view.result.product} />
           </div>
 
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-xs leading-5 text-ink-muted">
             AI-assisted informational guidance, not medical advice. Consult your
             doctor or pharmacist.
           </p>
@@ -657,12 +627,13 @@ export function BarcodeScanner({
       ) : null}
 
       {view.kind === "idle" ? (
-        <p className="mt-5 flex items-center gap-2 rounded-xl bg-zinc-50 px-4 py-6 text-sm text-zinc-500">
-          <AlertTriangle className="size-4" aria-hidden="true" />
-          Scan or enter a barcode to see alerts, pros, cons and a personalised
-          score.
-        </p>
+        <EmptyState
+          emoji="📷"
+          title="Ready when you are"
+          description="Scan or enter a barcode to see alerts, pros, cons and a personalised score."
+          className="mt-5"
+        />
       ) : null}
-    </section>
+    </Card>
   );
 }

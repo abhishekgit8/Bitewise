@@ -1,16 +1,18 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  ArrowRight,
   Droplets,
   Dumbbell,
   Pill,
-  ScanBarcode,
   Scale,
+  ScanBarcode,
+  ShieldCheck,
+  Sparkles,
+  UtensilsCrossed,
 } from "lucide-react";
 import { auth } from "@/auth";
-import { Ring } from "@/components/ui/Ring";
+import { BentoCard } from "@/components/ui/BentoCard";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { Ring } from "@/components/ui/Ring";
 import { getDashboardSnapshot } from "@/lib/queries";
 
 function formatWhen(iso: string): string {
@@ -29,9 +31,7 @@ function workoutSummary(log: {
 }): string {
   const parts: string[] = [];
   if (log.reps !== null) {
-    parts.push(
-      `${log.reps} reps${log.sets ? ` × ${log.sets}` : ""}`,
-    );
+    parts.push(`${log.reps} reps${log.sets ? ` × ${log.sets}` : ""}`);
   }
   if (log.distanceKm !== null) parts.push(`${log.distanceKm} km`);
   if (log.durationSec !== null) {
@@ -39,9 +39,6 @@ function workoutSummary(log: {
   }
   return parts.join(" · ") || "Logged";
 }
-
-const cardClass =
-  "rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow-md";
 
 export default async function HomePage() {
   const session = await auth();
@@ -53,185 +50,223 @@ export default async function HomePage() {
     snapshot.supplements.total > 0
       ? snapshot.supplements.taken / snapshot.supplements.total
       : 0;
+  const waterLeft = Math.max(
+    snapshot.hydration.goalMl - snapshot.hydration.todayMl,
+    0,
+  );
 
   return (
     <div className="mx-auto w-full max-w-5xl py-8">
-      <header>
-        <p className="text-sm font-medium text-brand-700">
+      <header className="relative overflow-hidden rounded-card border border-line bg-surface/75 p-5 shadow-soft sm:p-7">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-[var(--brand-2)] opacity-15 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 left-10 size-56 rounded-full bg-[var(--brand-3)] opacity-10 blur-3xl"
+        />
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">
+          <Sparkles className="size-3.5 text-brand-600" aria-hidden="true" />
           {new Date().toLocaleDateString(undefined, {
             weekday: "long",
             month: "long",
             day: "numeric",
           })}
         </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-          {firstName ? `Today, ${firstName}.` : "Your day, in one plate."}
+        <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
+          {firstName ? (
+            <>
+              Hey {firstName}, here&apos;s{" "}
+              <span className="brand-text">today</span>.
+            </>
+          ) : (
+            <>
+              Your day, <span className="brand-text">in one plate</span>.
+            </>
+          )}
         </h1>
-        <p className="mt-2 max-w-prose text-sm leading-6 text-zinc-600">
-          A snapshot of today&apos;s nutrition, movement and recovery. Tap any
-          card to log more.
+        <p className="mt-2 max-w-prose text-sm leading-6 text-ink-soft">
+          A snapshot of nutrition, movement and recovery. Tap any card to log
+          more.
         </p>
       </header>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Link href="/nutrition" className={`${cardClass} sm:col-span-2`}>
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-semibold text-zinc-900">Today&apos;s macros</h2>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-700">
-              Nutrition <ArrowRight className="size-3" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <BentoCard
+          href="/nutrition"
+          accent="nutrition"
+          icon={UtensilsCrossed}
+          eyebrow="Today's macros"
+          className="sm:col-span-2"
+          cta="Nutrition"
+        >
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             <Ring
               label="Calories"
               value={snapshot.totals.calories}
               goal={snapshot.goals.calorieGoal}
               unit="kcal"
-              color="#f59e0b"
+              color="var(--nutrition)"
+              celebrate
             />
             <Ring
               label="Protein"
               value={snapshot.totals.protein}
               goal={snapshot.goals.proteinGoal}
               unit="g"
-              color="#059669"
+              color="var(--safe)"
+              celebrate
             />
             <Ring
               label="Carbs"
               value={snapshot.totals.carbs}
               goal={snapshot.goals.carbsGoal}
               unit="g"
-              color="#2563eb"
+              color="var(--trackers)"
+              celebrate
             />
             <Ring
               label="Fat"
               value={snapshot.totals.fat}
               goal={snapshot.goals.fatGoal}
               unit="g"
-              color="#db2777"
+              color="var(--workouts)"
+              celebrate
             />
           </div>
-        </Link>
+        </BentoCard>
 
-        <Link href="/trackers" className={cardClass}>
-          <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-            <Droplets className="size-4 text-sky-500" aria-hidden="true" />
-            Hydration
-          </h2>
-          <div className="mt-4">
-            <ProgressBar
-              label="Water"
-              value={snapshot.hydration.todayMl}
-              goal={snapshot.hydration.goalMl}
-              unit="ml"
-              colorClassName="bg-sky-500"
-            />
-          </div>
-          <p className="mt-3 text-xs text-zinc-500">
-            {snapshot.hydration.todayMl >= snapshot.hydration.goalMl
-              ? "Goal reached — nice work."
-              : `${Math.max(
-                  snapshot.hydration.goalMl - snapshot.hydration.todayMl,
-                  0,
-                )} ml to go.`}
+        <BentoCard
+          href="/trackers"
+          accent="trackers"
+          icon={Droplets}
+          eyebrow="Hydration"
+          cta="Trackers"
+        >
+          <p className="font-display text-3xl font-extrabold text-ink">
+            {snapshot.hydration.todayMl}
+            <span className="text-sm font-semibold text-ink-muted"> ml</span>
           </p>
-        </Link>
+          <p className="mb-2 mt-0.5 text-xs text-ink-muted">
+            {waterLeft === 0
+              ? "Goal reached — nice work 💧"
+              : `${waterLeft} ml to go`}
+          </p>
+          <ProgressBar
+            label="Water"
+            value={snapshot.hydration.todayMl}
+            goal={snapshot.hydration.goalMl}
+            unit="ml"
+          />
+        </BentoCard>
 
-        <Link href="/nutrition" className={cardClass}>
-          <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-            <Pill className="size-4 text-brand-600" aria-hidden="true" />
-            Supplements
-          </h2>
-          <p className="mt-4 text-3xl font-semibold text-zinc-900">
+        <BentoCard
+          href="/nutrition"
+          accent="nutrition"
+          icon={Pill}
+          eyebrow="Supplements"
+          cta="Check off"
+        >
+          <p className="font-display text-3xl font-extrabold text-ink">
             {snapshot.supplements.taken}
-            <span className="text-base font-normal text-zinc-500">
+            <span className="text-sm font-semibold text-ink-muted">
               {" "}
               / {snapshot.supplements.total}
             </span>
           </p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-200">
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted">
             <div
-              className="h-full rounded-full bg-brand-500"
+              className="h-full rounded-full bg-[var(--nutrition)]"
               style={{ width: `${Math.round(supplementRatio * 100)}%` }}
             />
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-2 text-xs text-ink-muted">
             {snapshot.supplements.total === 0
               ? "Add the supplements you take."
               : "taken today"}
           </p>
-        </Link>
+        </BentoCard>
 
-        <Link href="/workouts" className={cardClass}>
-          <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-            <Dumbbell className="size-4 text-violet-500" aria-hidden="true" />
-            Last workout
-          </h2>
+        <BentoCard
+          href="/workouts"
+          accent="workouts"
+          icon={Dumbbell}
+          eyebrow="Last workout"
+          cta="Log"
+        >
           {snapshot.lastWorkout ? (
             <>
-              <p className="mt-4 text-lg font-semibold capitalize text-zinc-900">
+              <p className="font-display text-xl font-extrabold capitalize text-ink">
                 {snapshot.lastWorkout.exercise}
               </p>
-              <p className="text-xs text-zinc-500">
+              <p className="mt-0.5 text-xs text-ink-muted">
                 {workoutSummary(snapshot.lastWorkout)} ·{" "}
                 {formatWhen(snapshot.lastWorkout.createdAt)}
               </p>
             </>
           ) : (
-            <p className="mt-4 text-sm text-zinc-500">
-              No workouts yet. Log your first set.
+            <p className="text-sm text-ink-muted">
+              No workouts yet — your first set is one tap away. 💪
             </p>
           )}
-        </Link>
+        </BentoCard>
 
-        <Link href="/scanner" className={cardClass}>
-          <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-            <ScanBarcode className="size-4 text-amber-600" aria-hidden="true" />
-            Latest scan
-          </h2>
+        <BentoCard
+          href="/scanner"
+          accent="scanner"
+          icon={ScanBarcode}
+          eyebrow="Latest scan"
+          cta="Scan"
+        >
           {snapshot.latestScan ? (
             <>
-              <p className="mt-4 truncate text-lg font-semibold text-zinc-900">
-                {snapshot.latestScan.productName ?? snapshot.latestScan.barcode}
+              <p className="truncate font-display text-xl font-extrabold text-ink">
+                {snapshot.latestScan.productName ??
+                  snapshot.latestScan.barcode}
               </p>
-              <p className="text-xs text-zinc-500">
+              <p className="mt-0.5 text-xs text-ink-muted">
                 {snapshot.latestScan.riskScore !== null
-                  ? `Risk score ${snapshot.latestScan.riskScore}/100`
+                  ? `Score ${snapshot.latestScan.riskScore}/100`
                   : "Scanned"}{" "}
                 · {formatWhen(snapshot.latestScan.createdAt)}
               </p>
             </>
           ) : (
-            <p className="mt-4 text-sm text-zinc-500">
-              No scans yet. Check a grocery barcode.
+            <p className="text-sm text-ink-muted">
+              No scans yet. Check a grocery barcode. 🛒
             </p>
           )}
-        </Link>
+        </BentoCard>
 
-        <Link href="/trackers" className={cardClass}>
-          <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-            <Scale className="size-4 text-amber-600" aria-hidden="true" />
-            Weight
-          </h2>
+        <BentoCard
+          href="/trackers"
+          accent="trackers"
+          icon={Scale}
+          eyebrow="Weight"
+          cta="Trackers"
+          className="lg:col-span-3"
+        >
           {snapshot.weight ? (
-            <>
-              <p className="mt-4 text-3xl font-semibold text-zinc-900">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <p className="font-display text-3xl font-extrabold text-ink">
                 {snapshot.weight.weightKg}
-                <span className="text-base font-normal text-zinc-500"> kg</span>
+                <span className="text-sm font-semibold text-ink-muted"> kg</span>
               </p>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-ink-muted">
                 Last logged {formatWhen(snapshot.weight.createdAt)}
               </p>
-            </>
+            </div>
           ) : (
-            <p className="mt-4 text-sm text-zinc-500">
+            <p className="text-sm text-ink-muted">
               No weigh-in yet. Add one in Trackers.
             </p>
           )}
-        </Link>
+        </BentoCard>
       </div>
 
-      <p className="mt-8 text-xs leading-5 text-zinc-500">
+      <p className="mt-8 flex items-start gap-2 rounded-2xl border border-line bg-surface/60 px-4 py-3 text-xs leading-5 text-ink-muted">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         Informational guidance only, not medical advice. Always consult your
         doctor or pharmacist.
       </p>

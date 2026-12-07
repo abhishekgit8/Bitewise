@@ -9,6 +9,7 @@ import {
 import {
   barcodeAnalysisSchema,
   barcodeCodeSchema,
+  type BarcodeAnalysis,
   type BarcodeProduct,
   type BarcodeResponse,
 } from "@/lib/schemas";
@@ -18,15 +19,22 @@ import {
   CACHE_TTL,
   barcodeAiKey,
   cacheGetJson,
+  cacheGetManyJson,
   cacheSetJson,
   consumeAiRateLimit,
-  isMarkedMissing,
   markMissing,
+  offMissingKey,
   offProductKey,
 } from "@/lib/redis";
 import { fetchProduct } from "@/lib/openfoodfacts";
 import { buildBarcodeMessages } from "@/lib/ai/prompts";
-import { requestJson } from "@/lib/ai/openrouter";
+import { requestJson } from "@/lib/ai/chain";
+import { readCachedAiResult, wrapAiResult } from "@/lib/ai/cache";
+import {
+  checkProductRules,
+  mergeBarcodeAnalysis,
+  rulesOnlyBarcodeAnalysis,
+} from "@/lib/safety/rules";
 
 export const maxDuration = 60;
 
@@ -41,6 +49,27 @@ function sleeping(
   });
 }
 
+async function recordScan(
+  userId: string,
+  barcode: string,
+  product: BarcodeProduct,
+  analysis: BarcodeAnalysis,
+): Promise<void> {
+  await prisma.scanHistory
+    .create({
+      data: {
+        userId,
+        barcode,
+        productName: product.name.slice(0, 200),
+        riskScore: Math.round(analysis.riskScore),
+        verdict: analysis.verdict,
+      },
+    })
+    .catch((error) => {
+      console.error("api/barcode history write failed", error);
+    });
+}
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ code: string }> },
@@ -52,8 +81,8 @@ export async function GET(
   const parsed = barcodeCodeSchema.safeParse(code);
   if (!parsed.success) return badRequest(firstZodMessage(parsed.error));
 
-  // §4 flow: auth -> rate limit -> L2 -> (L3) -> LLM. The rate limit applies
-  // even to cache hits, matching the interaction endpoint.
+  // §4 flow: auth -> rate limit -> rules -> L2 -> (L3) -> LLM. The rate limit
+  // applies even to cache hits, matching the interaction endpoint.
   const limit = await consumeAiRateLimit(userId);
   if (!limit.allowed) return sleeping("rate_limit");
 
@@ -71,10 +100,14 @@ async function handleBarcode(
   barcode: string,
 ): Promise<NextResponse> {
   // --- Product data (L2, shared across all users) -------------------------
-  let product = await cacheGetJson<BarcodeProduct>(offProductKey(barcode));
+  // One MGET for the product and its negative marker instead of two round-trips.
+  const [cachedProduct, missingMarker] = await cacheGetManyJson<
+    BarcodeProduct | number
+  >([offProductKey(barcode), offMissingKey(barcode)]);
+  let product = (cachedProduct as BarcodeProduct | null) ?? null;
 
   if (!product) {
-    if (await isMarkedMissing(barcode)) {
+    if (missingMarker !== null) {
       return NextResponse.json<BarcodeResponse>({ status: "not_found" });
     }
 
@@ -105,19 +138,31 @@ async function handleBarcode(
 
   const cacheKey = barcodeAiKey(barcode, profileHash);
 
+  // Rule-based allergy and known-interaction alerts run first and do not
+  // depend on any provider. They are merged into every result below.
+  const ruleFindings = checkProductRules({
+    product,
+    profile: {
+      medications: profile.medications,
+      allergies: profile.allergies,
+      sensitivities: profile.sensitivities,
+    },
+  });
+
   // L2 exact. Barcode answers are product-specific, so we deliberately do not
   // use L3 semantic similarity here: a near-match on name/ingredients could
   // return an analysis for a different product, which is unsafe for allergies.
   const exact = await cacheGetJson<unknown>(cacheKey);
   if (exact !== null) {
-    const validated = barcodeAnalysisSchema.safeParse(exact);
-    if (validated.success) {
+    const cached = readCachedAiResult(exact, barcodeAnalysisSchema);
+    if (cached) {
       return NextResponse.json<BarcodeResponse>({
         status: "ok",
         cached: true,
         product,
-        analysis: validated.data,
+        analysis: mergeBarcodeAnalysis(cached.data, ruleFindings),
         profileIncomplete,
+        source: cached.source,
       });
     }
   }
@@ -140,31 +185,41 @@ async function handleBarcode(
     schema: barcodeAnalysisSchema,
     schemaName: "barcode",
   });
-  if (result.status === "sleeping") return sleeping(result.reason, product);
 
-  await cacheSetJson(cacheKey, result.data, CACHE_TTL.ai);
+  if (result.status === "sleeping") {
+    // A rule alert is a safety finding. If one exists, return it instead of
+    // hiding it behind the sleeping card. The result is not cached, so the AI
+    // is retried on the next scan once a provider recovers.
+    if (ruleFindings.length > 0) {
+      const analysis = rulesOnlyBarcodeAnalysis(ruleFindings);
+      await recordScan(userId, barcode, product, analysis);
+      return NextResponse.json<BarcodeResponse>({
+        status: "ok",
+        cached: false,
+        product,
+        analysis,
+        profileIncomplete,
+        source: { provider: "rules", model: "local" },
+        aiUnavailable: true,
+      });
+    }
+    return sleeping(result.reason, product);
+  }
+
+  const analysis = mergeBarcodeAnalysis(result.data, ruleFindings);
+  const source = result.source ?? null;
+  await cacheSetJson(cacheKey, wrapAiResult(analysis, source), CACHE_TTL.ai);
 
   // Persist the scan for the dashboard. Written only on a fresh analysis, so a
   // cache hit does not create a duplicate row.
-  await prisma.scanHistory
-    .create({
-      data: {
-        userId,
-        barcode,
-        productName: product.name.slice(0, 200),
-        riskScore: Math.round(result.data.riskScore),
-        verdict: result.data.verdict,
-      },
-    })
-    .catch((error) => {
-      console.error("api/barcode history write failed", error);
-    });
+  await recordScan(userId, barcode, product, analysis);
 
   return NextResponse.json<BarcodeResponse>({
     status: "ok",
     cached: false,
     product,
-    analysis: result.data,
+    analysis,
     profileIncomplete,
+    source,
   });
 }

@@ -14,6 +14,7 @@ export default async function NutritionPage() {
     <div className="mx-auto w-full max-w-3xl py-8">
       <PageHeader
         emoji="🥗"
+        accent="nutrition"
         title="Nutrition"
         description="Daily calorie and macro rings, recurring meal templates and a supplement checklist with streaks."
       />

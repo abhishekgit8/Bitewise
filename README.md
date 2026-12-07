@@ -5,9 +5,9 @@ workouts and supplements; check food against your medications and allergies;
 scan grocery barcodes for a personalised risk score.
 
 Built with Next.js (App Router), TypeScript (strict), Tailwind CSS, Prisma +
-Postgres/pgvector, Upstash Redis and OpenRouter. Designed for Vercel
-serverless, so every route is stateless and every query is scoped to the
-signed-in user.
+Postgres/pgvector, Upstash Redis and an ordered AI fallback chain across Groq,
+NVIDIA NIM and OpenRouter. Designed for Vercel serverless, so every route is
+stateless and every query is scoped to the signed-in user.
 
 > AI-assisted informational guidance, **not medical advice**. Always consult
 > your doctor or pharmacist. When the AI is unsure it returns `CAUTION`, never
@@ -29,6 +29,7 @@ Build order follows `AGENTS.md` §11.
 | 6 | Food–drug interaction checker (text, then photo, then L2/L3 caching) | ✅ done |
 | 7 | Barcode scanner: Open Food Facts + cache, AI score, log-to-nutrition | ✅ done |
 | 8 | Polish: a11y, skeletons, error boundaries, docs, deploy | ✅ done |
+| 9 | AI hardening: rule checks first, multi-provider fallback chain, circuit breaker, benchmark | ✅ done |
 
 **Phase 1 note:** the initial migration is applied to the project's Neon
 database. `vector` 0.8.7, the `vector(1536)` column and
@@ -54,16 +55,17 @@ delete or reuse another user's meal, template or workout, and unauthenticated
 calls return `401`. A second migration adds editable nutrition/hydration goals
 to `HealthProfile`.
 
-**Phase 5 note:** `src/lib/ai/openrouter.ts` never throws — every failure maps
-to `{ status: "sleeping", reason }`, with one JSON-repair retry, a 15 s
-`AbortController` timeout and code-fence stripping. `src/lib/redis.ts` is
-fail-soft: an unreachable Upstash instance returns cache misses and *allows*
-AI requests (the L2 outage must not break the feature), and the sliding-window
-limiter is 15 AI requests/hour/user. `AiSleepingState` renders all four reasons
-with reduced-motion support. Verified with the placeholder OpenRouter key: the
-request returned `sleeping/error` in ~300 ms and the preview page rendered every
-sleeping variant. Real caching/rate-limit behaviour is blocked on real Upstash
-credentials (still placeholders).
+**Phase 5 note (superseded by Phase 9 for completions):**
+`src/lib/ai/openrouter.ts` never throws — every failure maps
+to `{ status: "sleeping", reason }`, with one JSON-repair retry, a timeout and
+code-fence stripping. `src/lib/redis.ts` is fail-soft through `redisCall`: an
+unreachable Upstash instance returns cache misses, and rate limiting plus the
+circuit breaker fall back to per-process memory, so the L2 outage must not break
+the feature or allow unlimited AI. `AiSleepingState` renders all four reasons
+with reduced-motion support. Verified with a bad key: the request returned
+`sleeping/error` quickly and the preview page rendered every sleeping variant.
+Redis is now tested live and in all three failure modes (see Phase 9 / Decision
+49).
 
 **Phase 6 note:** `/api/interactions` implements the §4 flow — auth → rate
 limit → L2 exact cache → L3 pgvector similarity → LLM → write-back. Text and
@@ -91,8 +93,8 @@ cache runs therefore used local fake OpenRouter/Upstash servers. Re-smoke the
 same paths once real Upstash credentials are set.
 
 **Phase 7 note:** `/api/barcode/[code]` validates the code (digits, 8–14),
-applies the same 15/hour rate limit, then reads the product from L2
-(`off:barcode:{code}`, 30 days; `off:missing:{code}`, 1 day) before falling back
+applies the same per-user rate limit, then reads the product from L2
+(`off:barcode:{code}`, 30 days; `off:missing:{code}`, 15 minutes) before falling back
 to Open Food Facts v2 with the required `User-Agent`. It returns name, brand,
 image, ingredients, allergens, additives, Nutri-Score/NOVA and a curated
 nutrient set. The personalised analysis (`ai:barcode:{code}:{profileHash}`, 7
@@ -134,6 +136,27 @@ headers are present on responses. `tsc`, `lint` and `build` are clean. Remaining
 verification is hardware/account-bound: the install prompt on a real Android/iOS
 device and real Google/Upstash credentials.
 
+**Phase 9 note:** the AI layer is no longer OpenRouter-only. One
+OpenAI-compatible client (`src/lib/ai/client.ts`) is called by an ordered
+fallback chain (`src/lib/ai/chain.ts`) built from `AI_TEXT_CHAIN` and
+`AI_VISION_CHAIN`; Groq, NVIDIA NIM and OpenRouter keys are all optional and a
+provider with an empty key is skipped. Failures move to the next entry on
+timeout, 429, 5xx, empty output or invalid JSON (after one repair), with an
+overall `AI_TOTAL_BUDGET_MS` and per-call `AI_CALL_TIMEOUT_MS`. A 429 honours
+`Retry-After` and opens a short Redis circuit breaker for that provider/model.
+Rule-based allergy and known-interaction checks
+(`src/lib/safety/rules.ts`) run before any provider; an allergy/HIGH match
+short-circuits to a deterministic AVOID, and rule findings are merged into every
+AI result without lowering the risk. Cache keys still contain only the barcode
+or normalized food plus `profileHash`; provider/model are stored in a
+`{ data, meta }` envelope and never in the key. `npm run benchmark:models`
+measures every chain entry (5 runs, real prompts, p50/p95, valid-JSON rate,
+failures) and suggests an ordering. Verified live on 2026-12-07 with real Groq,
+NVIDIA and OpenRouter keys plus the real Upstash database: model catalogs
+listed, all chain entries verified, 5-run benchmarks for text and vision,
+429 failover, invalid-JSON repair, `Retry-After` circuit opening,
+provider-independent cache read/write, and the rule short-circuit.
+
 ## Definition of Done
 
 - [x] Five tabs + dashboard work for independent users, every query scoped by
@@ -142,14 +165,22 @@ device and real Google/Upstash credentials.
 - [x] Every AI failure mode (rate limit, quota, timeout, bad JSON, network)
       ends in the "AI is Sleeping" card with a retry — never a crash.
 - [x] Repeated queries are served from cache with a visible `cached` flag
-      (L2 exact; L3 semantic for text/photo checks).
+      (L2 exact; L3 semantic for text/photo checks), independent of the
+      provider that answered.
+- [x] AI providers fail over in order (Groq → NVIDIA → OpenRouter or whatever
+      `AI_TEXT_CHAIN` / `AI_VISION_CHAIN` defines) with a shared circuit breaker
+      and an overall budget.
+- [x] Redis is optional: live, bad-token, bad-URL and missing-env modes all
+      pass `npm run test:redis` without throwing, with cache/rate-limit/breaker
+      fallbacks as documented. Auth sessions are database-backed.
+- [x] Rule-based allergy and known-interaction checks run before any provider
+      and cannot be overruled by the AI.
 - [x] The medical disclaimer appears on every AI result and on every AI form.
 - [x] Barcode scanning shows raw Open Food Facts data even when the AI sleeps.
 - [x] PWA manifest, icons, service worker, offline fallback and install prompt.
 - [x] Loading skeletons, error boundaries, 404, a11y audit, security headers.
 - [x] README covers setup, env vars, scripts, decisions and Vercel deployment.
-- [ ] Real Google sign-in (blocked on OAuth credentials), real Upstash
-      cache/rate-limit behaviour (placeholder credentials), and install-prompt
+- [ ] Real Google sign-in (blocked on OAuth credentials) and install-prompt
       verification on a physical device.
 
 ---
@@ -179,15 +210,28 @@ Validated with zod in `src/lib/env.ts`.
 | `AUTH_SECRET` | yes | 32+ chars, `openssl rand -base64 32` |
 | `AUTH_URL` | yes | Public base URL, e.g. `http://localhost:3000` |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | yes | Google OAuth client |
-| `UPSTASH_REDIS_REST_URL` / `_TOKEN` | yes | L2 cache + rate limiting |
-| `OPENROUTER_API_KEY` | yes | AI calls |
-| `OPENROUTER_MODEL` | no | Defaults to `openrouter/free` |
+| `UPSTASH_REDIS_REST_URL` / `_TOKEN` | no | L2 cache, shared rate limiting and the AI circuit breaker. Missing ⇒ no-Redis mode |
+| `AI_RATE_LIMIT_MAX` | no | AI requests per user per hour; default `15` (Redis or in-process fallback) |
+| `GROQ_API_KEY` | no | Enables the Groq provider; empty ⇒ skipped |
+| `GROQ_BASE_URL` | no | Empty ⇒ `https://api.groq.com/openai/v1` |
+| `NVIDIA_API_KEY` | no | Enables NVIDIA NIM; empty ⇒ skipped |
+| `NVIDIA_BASE_URL` | no | Empty ⇒ `https://integrate.api.nvidia.com/v1` |
+| `OPENROUTER_API_KEY` | no | Enables OpenRouter; empty ⇒ skipped |
+| `OPENROUTER_MODEL` | no | Defaults to `openrouter/free`; used when no chain is set |
 | `OPENROUTER_BASE_URL` | no | Empty ⇒ `https://openrouter.ai/api/v1`; set for a gateway or local mock |
+| `AI_TEXT_CHAIN` | no | Ordered `provider:model` CSV, e.g. `groq:…,openrouter:…,nvidia:…` |
+| `AI_VISION_CHAIN` | no | Same format, vision-capable models only |
+| `AI_TOTAL_BUDGET_MS` | no | Overall budget per AI request; default `50000` |
+| `AI_CALL_TIMEOUT_MS` | no | Per-provider-call timeout; default `20000` |
 | `OPENROUTER_EMBEDDING_MODEL` | no | Empty ⇒ L3 semantic cache disabled |
 | `OFF_USER_AGENT` | yes | Descriptive UA for Open Food Facts, e.g. `BiteWise/1.0 (you@example.com)` |
 
 `.env` / `.env.local` are gitignored; `.env.example` is the committed
 template. Never put real secrets in the repo.
+
+At least one provider key is needed for live AI. If every key is empty, the
+app still builds and every AI surface renders the "AI is Sleeping" state; rule
+checks and all non-AI tracking continue to work.
 
 ### Google sign-in
 
@@ -212,25 +256,146 @@ configured and the button cannot complete sign-in.
 | `npm start` | Serve the production build |
 | `npm run lint` | ESLint (flat config) over the repo |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run list:models` | Print live model IDs per provider (OpenRouter shows free/image tags) |
+| `npm run verify:chains` | Check every chain entry against the live catalogs; flags unknown/deprecated IDs |
+| `npm run benchmark:models` | Benchmark every `AI_TEXT_CHAIN` / `AI_VISION_CHAIN` entry (5 runs, p50/p95, valid-JSON rate, failures) |
+| `npm run test:redis` | Run cache, rate-limit and breaker helpers in live / bad-token / bad-URL / missing-env modes |
 | `npm run db:generate` | Regenerate the Prisma client |
 | `npm run db:migrate` | Create/apply a migration in development |
 | `npm run db:deploy` | Apply committed migrations (CI/Vercel) |
 | `npm run db:validate` | Validate `prisma/schema.prisma` |
 | `npm run db:studio` | Prisma Studio |
 
+### Switching models/providers
+
+1. Put a key in `.env.local` for one or more of `GROQ_API_KEY`,
+   `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`. An empty key skips that provider.
+2. Order the chain from most to least preferred:
+
+   ```bash
+   AI_TEXT_CHAIN="groq:MODEL_ID,openrouter:MODEL_ID,nvidia:MODEL_ID"
+   AI_VISION_CHAIN="openrouter:VISION_MODEL_ID"
+   ```
+
+   Entries are tried left to right. A provider/model is skipped when its key is
+   missing. If `AI_TEXT_CHAIN` is empty, the app falls back to
+   `OPENROUTER_MODEL` for backward compatibility; if it is set but every entry
+   is missing a key, AI returns the sleeping state rather than silently using a
+   provider you did not ask for.
+3. Check the live catalog before trusting an ID, then benchmark the order:
+
+   ```bash
+   npm run list:models
+   npm run verify:chains
+   npm run benchmark:models
+   ```
+
+   `list:models` prints each provider's current IDs (OpenRouter is tagged
+   `free`/`image`). `verify:chains` flags unknown or deprecated entries.
+   `benchmark:models` runs every entry 5 times with the real interaction and
+   vision prompts, validates the JSON with the same zod schemas, and prints
+   p50/p95 latency, valid-JSON rate, failures and a suggested reliability-first
+   ordering. `BENCHMARK_RUNS` (1–10) and `BENCHMARK_IMAGE=/path/to/photo.jpg`
+   are optional.
+4. Restart the dev server or redeploy. No code changes are needed; cached
+   answers remain valid because the cache key is provider-independent.
+
+The committed `.env.example` contains the winning order from the 2026-12-07
+benchmark:
+
+```bash
+AI_TEXT_CHAIN="groq:openai/gpt-oss-20b,groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,openrouter:openrouter/free"
+AI_VISION_CHAIN="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,openrouter:openrouter/free,groq:qwen/qwen3.8-27b"
+```
+
+Failure behaviour: timeout, 429, 5xx, empty output or invalid JSON (after one
+repair attempt) moves to the next entry. A 429 honours `Retry-After` and opens
+a 5-second–10-minute circuit breaker (`ai:circuit:{provider}:{model}`), shared
+through Redis when it is available and per-process otherwise, so other requests
+skip that entry. `AI_TOTAL_BUDGET_MS` (default 50 s) bounds the whole request;
+`AI_CALL_TIMEOUT_MS` (default 20 s) bounds one provider call. The vision chain
+should contain only models that accept image input.
+
+Reasoning models (`gpt-oss`, Qwen3, Nemotron, DeepSeek-R1, o-series) get an
+8,192-token completion budget and `max_completion_tokens`; other models get
+2,048 and `max_tokens`. Inline `<think>…</think>` blocks are stripped, the
+`reasoning` / `reasoning_content` fields are ignored, and only the final JSON
+answer is parsed. A provider that rejects either token field or
+`response_format` is retried once with the alternative.
+
+### If Redis is down
+
+Redis is treated as an optimization, never a dependency:
+
+- Every call goes through `redisCall` in `src/lib/redis.ts`: an 800 ms abort
+  signal, no SDK retries, try/catch, and a typed
+  `{ ok: true, value } | { ok: false, reason }` result. Nothing throws into a
+  route.
+- Missing `UPSTASH_REDIS_REST_URL` / `_TOKEN` switches the whole app to
+  no-Redis mode with a single startup warning. No cache, no shared limiter and
+  no remote breaker are attempted.
+- Three consecutive failures open a per-process breaker for 60 seconds; requests
+  skip Redis entirely during that window, then retry. This keeps a dead Upstash
+  from adding 800 ms to every request.
+- Cache reads become misses and the request continues to pgvector (when
+  configured) and then the AI chain. Cache writes are skipped silently.
+- Rate limiting falls back to an in-process sliding window with the same
+  `AI_RATE_LIMIT_MAX` (default 15/hour/user), so an outage does not mean
+  unlimited AI calls. A Redis failure itself never blocks a user.
+- The circuit breaker falls back to a per-process map, so a failing provider is
+  still skipped after the first trip.
+- The Open Food Facts product cache is skipped and the product is fetched
+  directly from Open Food Facts.
+- Auth sessions are **database-backed** (`strategy: "database"` with the Prisma
+  adapter), so login does not depend on Redis at all.
+
+Command usage is kept low: the barcode route reads the product and its negative
+marker in one `MGET`, the SDK's five retries are disabled, negative product
+results expire after 15 minutes, rule-based-only interaction answers are not
+cached at all, and a text check resolved entirely by the rule engine performs
+no Redis call. Verify all four failure modes with:
+
+```bash
+npm run test:redis
+```
+
+### Privacy and free-tier providers
+
+Food–drug checks send the food name, photo/ingredients, **medications,
+allergies and sensitivities** to the selected AI provider. Barcode analysis
+sends the product data plus the same profile fields. Free tiers may log,
+retain or train on requests; check each provider's data policy before using it
+for real health data. For sensitive profiles, prefer a paid/zero-retention
+endpoint, a self-hosted OpenAI-compatible gateway, or keep only the rule-based
+checks (which run locally before any provider call).
+
+What stays local: API keys are server-side only; the app never logs prompts,
+provider responses or medication/allergy values; Redis cache keys contain only
+the barcode or normalized food plus a SHA-256 `profileHash`; the L3 embedding
+call sends food text, not the profile. The provider still sees the prompt
+content while answering, so the choice of provider is a privacy decision.
+
 ---
 
 ## Architecture
 
 - **Caching hierarchy** — L1 Service Worker (shell + offline), L2 Upstash Redis
-  (exact keys, 7–30 day TTLs, keyed by `profileHash`, never raw medication
-  names), L3 Postgres + pgvector (cosine similarity > 0.94 among entries with
-  the same `profileHash`). A failure at any layer degrades to the next; L3
-  never blocks a request.
-- **AI wrapper** — `src/lib/ai/openrouter.ts` (Phase 5): 15s timeout, JSON-only
-  prompts, zod validation, one retry on a parse failure, failures mapped to a
-  `sleeping` result (`rate_limit` / `quota` / `timeout` / `error`) that renders
-  `AiSleepingState` instead of an error page.
+  (optional; exact keys, 7–30 day TTLs, keyed by `profileHash`, never raw
+  medication names), L3 Postgres + pgvector (cosine similarity > 0.94 among
+  entries with the same `profileHash`). A failure at any layer degrades to the
+  next; L3 and L2 never block a request. See “If Redis is down”.
+- **AI layer** — one OpenAI-compatible client (`src/lib/ai/client.ts`) serves
+  Groq, NVIDIA NIM and OpenRouter. `src/lib/ai/chain.ts` walks
+  `AI_TEXT_CHAIN` / `AI_VISION_CHAIN` in order, skips open circuits, enforces
+  the overall budget and per-call timeout, retries invalid JSON once on the same
+  entry, then moves on. Failures become a `sleeping` result
+  (`rate_limit` / `quota` / `timeout` / `error`) that renders `AiSleepingState`.
+  A 429 honours `Retry-After` and opens a short Redis circuit breaker.
+- **Safety rules** — `src/lib/safety/rules.ts` runs allergy, sensitivity and a
+  curated known-interaction table before any provider. An allergy or HIGH
+  medication match short-circuits to AVOID; otherwise rule findings are merged
+  into the AI result and can only raise the risk, never lower it. Barcode rule
+  alerts are pinned first and cap the AI score.
 - **Auth** — Auth.js v5 with the Prisma adapter and database sessions; rolling
   `maxAge` 60 days, `updateAge` 24h, HTTP-only + `sameSite=lax` cookies
   (`secure` on https). `src/proxy.ts` gates routes on the session cookie at the
@@ -268,7 +433,19 @@ src/
     ├── redis.ts       # L2 cache keys/TTLs + fail-soft rate limiting
     ├── vector.ts      # L3 pgvector similarity + store (raw SQL)
     ├── openfoodfacts.ts # OFF v2 fetcher + product mapping
-    └── ai/            # openrouter wrapper + prompts
+    ├── safety/
+    │   └── rules.ts   # allergy / sensitivity / known-interaction rules
+    └── ai/
+        ├── types.ts   # pure shared AI types
+        ├── providers.ts # provider registry + chain parsing
+        ├── client.ts  # one OpenAI-compatible client
+        ├── chain.ts   # ordered fallback + budget + JSON repair
+        ├── circuit.ts # short Redis circuit breaker
+        ├── cache.ts   # provider-independent { data, meta } envelope
+        ├── openrouter.ts # OpenRouter embeddings only (L3)
+        └── prompts.ts # prompt text for interaction/vision/barcode
+scripts/
+└── benchmark-models.ts # chain benchmark (tsx)
 prisma/
 ├── schema.prisma
 └── migrations/
@@ -360,30 +537,40 @@ from the sketch.
     volume, weight trend). It is in the approved stack (`AGENTS.md` §2) and is
     only imported by client components. Everything else (rings, water bars) is
     plain SVG/CSS to keep client bundles small.
-20. **AI wrapper failure policy.** `requestJson` maps HTTP 429 → `rate_limit`,
-    402 / quota wording → `quota`, `AbortError` → `timeout`, everything else
-    → `error`, and returns `{ status: "sleeping" }` instead of throwing. A
-    malformed/invalid-JSON answer gets exactly one retry with a "valid JSON
-    only" nudge. The UI therefore has one failure surface, never a raw error.
-21. **Redis is fail-soft.** Every L2 operation is wrapped: an unreachable or
-    misconfigured Upstash returns a cache miss and the rate limiter fails
-    open, so an L2 outage degrades cost protection rather than breaking AI.
-    This is deliberate — L2 must never turn a request into an error page.
+20. **One client, ordered fallback chain.** `src/lib/ai/client.ts` is the only
+    OpenAI-compatible completion client. `src/lib/ai/chain.ts` tries
+    `AI_TEXT_CHAIN` / `AI_VISION_CHAIN` entries in order and moves on for
+    timeout, 429, 5xx, empty output or invalid JSON (after one repair attempt).
+    An exhausted chain returns `{ status: "sleeping" }` instead of throwing, so
+    the UI still has one failure surface. A 429 honours `Retry-After`; both the
+    overall budget and per-call timeout are configurable.
+21. **Redis is fail-soft, and every call goes through one wrapper.**
+    `redisCall` adds an 800 ms abort signal, disables the SDK's five retries,
+    catches everything and returns a typed result. Three consecutive failures
+    open a 60-second per-process breaker so a dead Upstash stops costing 800 ms
+    per request. Missing env vars switch to no-Redis mode with one startup
+    warning. Cache reads become misses; writes are skipped; rate limiting and
+    the circuit breaker fall back to per-process memory. L2 must never turn a
+    request into an error page, and a Redis failure itself never blocks a user.
 22. **Secrets stay out of the repo.** `.env` is local-only and git-ignored;
-    `.env.example` ships placeholders. A placeholder OpenRouter key makes every
-    AI call return `sleeping/error`, which is handy for testing the failure
-    path; `npm run dev` / `npm run build` never require live AI credentials.
+    `.env.example` ships empty provider keys and placeholders. Every AI
+    provider key is optional: with none set the app still builds, rule checks
+    and tracking work, and every AI surface returns the sleeping state. No
+    prompt, key or provider response body is logged.
 23. **L3 uses raw SQL, not Prisma typed queries.** `AiCacheEntry.embedding` is
     an `Unsupported("vector(1536)")` column, so `src/lib/vector.ts` uses
     `$queryRaw` / `$executeRaw` with a `'[…]'::vector` parameter. The lookup is
     `1 - (embedding <=> $1) >= 0.94` filtered by `kind = INTERACTION` and the
     same `profileHash`, ordered by cosine distance with `LIMIT 1`. Both helpers
     swallow errors and return a miss so L3 can never block a request.
-24. **Cache lookup is ordered exactly as §4 describes** — auth, rate limit,
-    L2, L3, LLM. The rate limit therefore also applies to cache hits. That is
-    intentional abuse protection on an endpoint where a caller could otherwise
-    enumerate foods cheaply; real AI spend is still protected because a hit
-    never calls the model. Revisit if 15/hour feels tight for cached checks.
+24. **Request order is auth → rules → rate limit → L2 → L3 → LLM.** Text checks
+    run the rule engine first; a deterministic AVOID returns without touching
+    Redis or a provider. Photo checks apply the limit before vision (the only
+    way to learn the food), then run rules. The limit also applies to cache
+    hits, which is intentional abuse protection on an endpoint where a caller
+    could otherwise enumerate foods cheaply; a hit never calls the model.
+    `AI_RATE_LIMIT_MAX` is env-tunable and the same value is used by the
+    in-process fallback.
 25. **Cache query = dish name + ingredients.** Text checks key on the typed
     food; photo checks key on the vision-extracted dish name plus its
     ingredients, so two photos of the same dish with different sides do not
@@ -398,12 +585,11 @@ from the sketch.
     are written after a fresh answer (not on cache hits or failures) and contain
     no medication or allergy data, so the dashboard and recent-checks list can
     show past checks without duplicating sensitive profile fields.
-28. **`OPENROUTER_BASE_URL` is optional.** It defaults to
-    `https://openrouter.ai/api/v1` and exists for two reasons: running an
-    OpenRouter-compatible gateway, and pointing the app at local fake
-    OpenRouter/Upstash servers to exercise the real L2/L3 flow without live
-    credentials. Trailing slashes are trimmed so `/chat/completions` and
-    `/embeddings` resolve correctly. Leave it empty in production.
+28. **All provider base URLs are optional.** `GROQ_BASE_URL`,
+    `NVIDIA_BASE_URL` and `OPENROUTER_BASE_URL` default to their public APIs
+    and exist for an OpenAI-compatible gateway and for local fake servers in
+    tests. Trailing slashes are trimmed so `/chat/completions` resolves
+    correctly. Leave them empty in production.
 29. **Barcode answers deliberately skip L3.** Interactions use pgvector
     similarity because "oatmeal" and "porridge" are interchangeable. A barcode
     analysis, however, is bound to one product's ingredient list: a >0.94
@@ -414,8 +600,10 @@ from the sketch.
 30. **Product data and negative results are cached separately.**
     `off:barcode:{code}` holds the mapped product for 30 days (shared across
     users, no personal data). `off:missing:{code}` remembers a not-found for
-    1 day so repeated scans of an unknown item do not hammer Open Food Facts.
-    A network/server failure is *not* cached — only a genuine not-found is.
+    15 minutes so repeated scans of an unknown item do not hammer Open Food
+    Facts but a catalog update is seen quickly. Both keys are read in one
+    `MGET`. A network/server failure is *not* cached — only a genuine not-found
+    is. Rule-based-only answers are not cached at all.
 31. **A failed AI call still returns the product.** The `sleeping` barcode
     response includes `product: BarcodeProduct | null` so the scanner can render
     raw Open Food Facts ingredients and nutrition beneath `AiSleepingState`.
@@ -462,6 +650,87 @@ from the sketch.
     review (see decision 4). This is build/CLI surface, not app runtime; revisit
     when Prisma 7 is adopted. Do not run `npm audit fix --force` blindly — it
     will do the major upgrade.
+39. **Provider registry and chain parsing are pure.** `src/lib/ai/providers.ts`
+    takes env-like strings and returns a registry plus ordered entries, with no
+    `env` or `server-only` import. The benchmark script and any future
+    diagnostics reuse the exact same rules as the app. An empty API key removes
+    the provider from the registry; an explicit chain is filtered to configured
+    providers; an empty chain falls back to `OPENROUTER_MODEL` for backward
+    compatibility.
+40. **JSON mode is capability-gated, with a 400 fallback.** The client sends
+    `response_format: { type: "json_object" }` for chat models and relies on the
+    prompt's "return only JSON" instruction for non-chat/unknown endpoints. If a
+    provider still rejects `response_format` with a 400, the call is retried
+    once without it. Code fences are stripped before parsing either way.
+41. **Circuit breaker state is Redis with a per-process mirror.** Vercel
+    functions are stateless, so the shared breaker lives in
+    `ai:circuit:{provider}:{model}` (an expiry timestamp); 429 uses the
+    `Retry-After` value when present, other failures use short fixed TTLs. A
+    per-process map is written on every trip and checked first, so the breaker
+    still works in no-Redis mode or while Upstash is unhealthy. Redis being down
+    never blocks AI; the memory breaker simply becomes the only layer.
+42. **Rules run before providers and can only raise risk.** Allergy and
+    sensitivity matches plus a curated known-interaction table run first. An
+    allergy or HIGH medication match short-circuits to a deterministic AVOID
+    with no provider call. Otherwise rule findings are merged into the AI result,
+    duplicate interactions are removed, and `riskLevel` takes the higher value.
+    If the AI is unavailable but rules found something, the route returns the
+    rules-only result (clearly marked `aiUnavailable`) instead of hiding a known
+    safety signal behind the sleeping card. With no rule findings, the sleeping
+    card is still shown.
+43. **Cache keys are provider-independent.** `ai:interaction:{food}:{profileHash}`
+    and `ai:barcode:{code}:{profileHash}` never include a provider or model.
+    Results are stored as `{ data, meta: { provider, model, storedAt } }`;
+    `readCachedAiResult` also accepts legacy raw entries. Switching providers
+    therefore keeps the cache warm, and the `source` field on a response is
+    metadata for diagnostics, never part of a lookup.
+44. **The benchmark is a dev script, not a build dependency.** `tsx` is a
+    devDependency and `scripts/benchmark-models.ts` imports only pure modules
+    (no `server-only`, Prisma or Redis). It reads `.env.local`/`.env` itself,
+    never prints keys, validates real prompt output with the same zod schemas,
+    and defaults to 5 runs per chain entry. `BENCHMARK_RUNS` and
+    `BENCHMARK_IMAGE` are optional.
+45. **Budget defaults are 50 s total / 20 s per call.** The old fixed 15 s
+    timeout was below real free-tier latency (39–47 s observed for
+    `openrouter/free`). The overall budget keeps a two-call photo flow under the
+    route's 60 s `maxDuration`; the per-call timeout prevents one slow provider
+    from consuming the whole chain. Both are env-tunable.
+46. **OpenRouter remains the embedding provider only.** The pgvector column is
+    `vector(1536)` and the configured embedding model lives on OpenRouter, so
+    `src/lib/ai/openrouter.ts` now contains just `createEmbedding`. Text and
+    vision completions all go through the multi-provider client/chain. If
+    embeddings fail or are unconfigured, L3 is skipped silently.
+47. **Model IDs are verified against live catalogs, not assumed.** The
+    2026-12-07 run found `groq:llama-3.3-70b-versatile`,
+    `nvidia:meta/llama-3.3-70b-instruct`,
+    `nvidia:meta/llama-4-maverick-17b-128e-instruct` and
+    `nvidia:google/gemma-3-27b-it` were no longer served. They were replaced
+    with the closest current entries: `groq:qwen/qwen3.8-27b`,
+    `nvidia:nvidia/nemotron-3.5-lightning-30b-a3b`,
+    `nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b` and
+    `nvidia:google/gemma-3-12b-it`. `npm run list:models` and
+    `npm run verify:chains` exist so this is a one-command check before a
+    deploy, and the benchmark drops entries with no valid JSON.
+48. **Reasoning output is cleaned, not parsed.** `gpt-oss`, Qwen3, Nemotron,
+    DeepSeek-R1 and o-series models get 8,192 completion tokens and
+    `max_completion_tokens`; other models get 2,048 and `max_tokens`.
+    `reasoning` / `reasoning_content` / `thinking` fields are ignored, inline
+    ` thinking…</think>` and harmony analysis blocks are stripped, and
+    `parseModelJson` tries the cleaned text, then the first…last bracket span,
+    then the final object. A 400 that names the rejected token field or
+    `response_format` triggers one retry with the alternative.
+49. **Redis is optional by construction.** `redisCall` is the only path to
+    Upstash: 800 ms abort, no SDK retries, typed result, 3-failure/60 s local
+    breaker. `AI_RATE_LIMIT_MAX` (default 15) is shared by the Redis limiter and
+    the in-memory sliding window. The barcode product and negative marker share
+    one `MGET`; negative results expire after 15 minutes; rule-only interaction
+    answers are not cached and a text AVOID path makes no Redis call at all.
+50. **The resilience test is a four-process script.** Each mode (live, invalid
+    token, invalid URL, missing env) runs in a fresh process because `env` is
+    parsed once at module load. Child stderr is suppressed because Upstash
+    errors can contain request URLs; only PASS/FAIL lines are printed. Live
+    cache keys are deleted, breaker keys expire in 5 s, and rate-limit keys
+    expire with the one-hour window.
 
 ---
 
@@ -483,12 +752,15 @@ from the sketch.
    with `DATABASE_URL` and `DIRECT_URL` set, or add a deploy step). The initial
    migration runs `CREATE EXTENSION vector` and creates the HNSW cosine index.
 5. **Cache + AI:** create an Upstash Redis database and copy its REST URL/token.
-   Leave `OPENROUTER_BASE_URL` empty in production. Set a descriptive
-   `OFF_USER_AGENT` with real contact details.
+   Set the provider keys you want (`GROQ_API_KEY`, `NVIDIA_API_KEY`,
+   `OPENROUTER_API_KEY`) and put the same ordering you benchmarked into
+   `AI_TEXT_CHAIN` / `AI_VISION_CHAIN`. Leave the three base URLs empty in
+   production. Set a descriptive `OFF_USER_AGENT` with real contact details.
 6. **AI function timeouts:** `/api/interactions` and `/api/barcode/[code]`
-   export `maxDuration = 60`. The wrapper itself times out at 15 s, so if your
-   plan caps functions lower, reduce `maxDuration` — the UX degrades to the
-   sleeping card, never a crash.
+   export `maxDuration = 60`. `AI_TOTAL_BUDGET_MS` defaults to 50 s and
+   `AI_CALL_TIMEOUT_MS` to 20 s, so a two-call photo flow stays inside the
+   route budget. If your plan caps functions lower, reduce both values — the UX
+   degrades to the sleeping card, never a crash.
 7. **HTTPS is required** for the camera (`html5-qrcode`), service-worker
    registration and installability. Vercel provides it automatically. The
    `Permissions-Policy: camera=(self)` header is already set in

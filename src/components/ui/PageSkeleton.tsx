@@ -1,3 +1,14 @@
+type BlockProps = { className?: string };
+
+/** Shimmering placeholder block. */
+export function Block({ className = "" }: BlockProps) {
+  return (
+    <div className={`skeleton rounded-xl ${className}`}>
+      <span className="skeleton-sheen block" />
+    </div>
+  );
+}
+
 type PageSkeletonProps = {
   /** Number of placeholder cards below the header. */
   cards?: number;
@@ -6,12 +17,9 @@ type PageSkeletonProps = {
 };
 
 /**
- * Route-level loading placeholder.
- *
- * Server-rendered (no hooks) so it can be dropped into any `loading.tsx`.
- * `aria-busy` + a visually hidden status message tell assistive tech that the
- * page is still arriving; the pulse animation is disabled automatically by the
- * global `prefers-reduced-motion` rule.
+ * Route-level loading placeholder. Server-renderable so it can be dropped into
+ * any `loading.tsx`; `aria-busy` plus a hidden status line tell assistive tech
+ * that the page is still arriving.
  */
 export function PageSkeleton({ cards = 3, wide = false }: PageSkeletonProps) {
   return (
@@ -23,23 +31,25 @@ export function PageSkeleton({ cards = 3, wide = false }: PageSkeletonProps) {
         Loading your page…
       </p>
 
-      <div className="mb-6 space-y-3" aria-hidden="true">
-        <div className="h-8 w-8 animate-pulse rounded-xl bg-zinc-200" />
-        <div className="h-7 w-44 animate-pulse rounded-lg bg-zinc-200" />
-        <div className="h-4 w-full max-w-md animate-pulse rounded bg-zinc-200" />
+      <div className="mb-6 flex items-center gap-3 rounded-card border border-line bg-surface/60 p-5">
+        <Block className="size-12 rounded-2xl" />
+        <div className="flex-1 space-y-2">
+          <Block className="h-6 w-40" />
+          <Block className="h-3.5 w-full max-w-sm" />
+        </div>
       </div>
 
       <div className="space-y-4" aria-hidden="true">
         {Array.from({ length: cards }).map((_, index) => (
           <div
             key={index}
-            className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm"
+            className="rounded-card border border-line bg-surface/60 p-5"
           >
-            <div className="h-5 w-40 animate-pulse rounded bg-zinc-200" />
+            <Block className="h-5 w-40" />
             <div className="mt-4 space-y-2.5">
-              <div className="h-3.5 w-full animate-pulse rounded bg-zinc-100" />
-              <div className="h-3.5 w-5/6 animate-pulse rounded bg-zinc-100" />
-              <div className="h-3.5 w-2/3 animate-pulse rounded bg-zinc-100" />
+              <Block className="h-3.5 w-full" />
+              <Block className="h-3.5 w-5/6" />
+              <Block className="h-3.5 w-2/3" />
             </div>
           </div>
         ))}

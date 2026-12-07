@@ -11,13 +11,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Trash2, Trophy } from "lucide-react";
+import { Activity, Dumbbell, Flame, Trash2, Trophy } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { useToast } from "@/components/ui/Toast";
 import { deleteJson, friendlyError, postJson } from "@/lib/client";
 import { EXERCISES, type Exercise, type WorkoutInput } from "@/lib/schemas";
 import type { WorkoutSnapshot } from "@/lib/queries";
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200";
+  "mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -42,10 +46,10 @@ function logDetail(log: WorkoutSnapshot["logs"][number]): string {
 
 export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
   const router = useRouter();
+  const toast = useToast();
   const [exercise, setExercise] = useState<Exercise>("push-ups");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const hasVolume = snapshot.volume.some((point) => point.volume > 0);
 
@@ -82,10 +86,9 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
 
     setBusy("log");
     setError(null);
-    setNotice(null);
     try {
       await postJson("/api/workouts", body);
-      setNotice("Workout logged.");
+      toast.show("Workout logged. Nice work!");
       form.reset();
       router.refresh();
     } catch (cause) {
@@ -98,10 +101,9 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
   async function remove(id: string) {
     setBusy(id);
     setError(null);
-    setNotice(null);
     try {
       await deleteJson(`/api/workouts?id=${encodeURIComponent(id)}`);
-      setNotice("Workout removed.");
+      toast.show("Workout removed.");
       router.refresh();
     } catch (cause) {
       setError(friendlyError(cause, "Something went wrong"));
@@ -111,47 +113,60 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5" data-accent="workouts">
       {error ? (
         <p
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger animate-pop rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {error}
         </p>
       ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800"
-        >
-          {notice}
-        </p>
-      ) : null}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">Log a set</h2>
-        <form onSubmit={onSubmit} className="mt-4 space-y-3">
-          <label className="block text-xs font-medium text-zinc-600">
-            Exercise
-            <select
-              value={exercise}
-              onChange={(event) =>
-                setExercise(event.target.value as Exercise)
-              }
-              className={inputClass}
-            >
-              {EXERCISES.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
+      <Card accent="workouts" hero>
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Dumbbell
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+        >
+          Log a set
+        </CardTitle>
+
+        <form onSubmit={onSubmit} className="mt-4 space-y-4">
+          <fieldset>
+            <legend className="text-xs font-semibold text-ink-soft">
+              Exercise
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {EXERCISES.map((item) => {
+                const active = item === exercise;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setExercise(item)}
+                    className={`min-h-11 rounded-full border px-3 py-1.5 text-xs font-semibold capitalize transition active:scale-95 ${
+                      active
+                        ? "border-transparent bg-[var(--accent-strong)] text-white shadow-soft"
+                        : "border-line bg-surface text-ink-soft hover:bg-surface-muted"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
 
           {exercise === "running" ? (
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs font-medium text-zinc-600">
+              <label className="text-xs font-semibold text-ink-soft">
                 Distance (km)
                 <input
                   name="distanceKm"
@@ -162,7 +177,7 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
                   className={inputClass}
                 />
               </label>
-              <label className="text-xs font-medium text-zinc-600">
+              <label className="text-xs font-semibold text-ink-soft">
                 Duration (min, optional)
                 <input
                   name="minutes"
@@ -175,7 +190,7 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs font-medium text-zinc-600">
+              <label className="text-xs font-semibold text-ink-soft">
                 Reps
                 <input
                   name="reps"
@@ -186,7 +201,7 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
                   className={inputClass}
                 />
               </label>
-              <label className="text-xs font-medium text-zinc-600">
+              <label className="text-xs font-semibold text-ink-soft">
                 Sets (optional)
                 <input
                   name="sets"
@@ -199,23 +214,30 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <Button type="submit" variant="accent" disabled={busy !== null}>
             {busy === "log" ? "Logging…" : "Log workout"}
-          </button>
+          </Button>
         </form>
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold text-zinc-900">30-day volume</h2>
-          <span className="text-xs text-zinc-500">
-            Today: {snapshot.todayVolume}
-          </span>
-        </div>
+      <Card accent="workouts">
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Activity
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+          action={
+            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-ink)]">
+              Today: {snapshot.todayVolume}
+            </span>
+          }
+        >
+          30-day volume
+        </CardTitle>
         {hasVolume ? (
           <div className="mt-4 h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -226,33 +248,47 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
               >
                 <defs>
                   <linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.5} />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                    <stop
+                      offset="0%"
+                      stopColor="var(--accent)"
+                      stopOpacity={0.45}
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor="var(--accent)"
+                      stopOpacity={0}
+                    />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
                 <XAxis
                   dataKey="date"
                   tickFormatter={(value: string) => value.slice(5)}
-                  tick={{ fontSize: 10, fill: "#71717a" }}
+                  tick={{ fontSize: 10, fill: "var(--ink-muted)" }}
                   interval={4}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: "#71717a" }}
+                  tick={{ fontSize: 10, fill: "var(--ink-muted)" }}
                   tickLine={false}
                   axisLine={false}
                   width={36}
                 />
                 <Tooltip
                   labelFormatter={(value) => `Date: ${String(value)}`}
-                  contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                  contentStyle={{
+                    fontSize: 12,
+                    borderRadius: 12,
+                    background: "var(--surface)",
+                    border: "1px solid var(--line)",
+                    color: "var(--ink)",
+                  }}
                 />
                 <Area
                   type="monotone"
                   dataKey="volume"
                   name="Volume"
-                  stroke="#059669"
+                  stroke="var(--accent)"
                   strokeWidth={2}
                   fill="url(#volumeFill)"
                 />
@@ -260,30 +296,50 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="mt-3 rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500">
-            Log a workout to start your 30-day trend.
-          </p>
+          <EmptyState
+            emoji="📈"
+            title="No trend yet"
+            description="Log a workout to start your 30-day volume trend."
+            className="mt-3"
+          />
         )}
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">Personal records</h2>
+      <Card accent="workouts">
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Trophy
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+        >
+          Personal records
+        </CardTitle>
         {snapshot.records.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            Your best sets will appear here after your first workout.
-          </p>
+          <EmptyState
+            emoji="🏆"
+            title="No records yet"
+            description="Your best sets appear here after your first workout."
+            className="mt-3"
+          />
         ) : (
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {snapshot.records.map((record) => (
               <li
                 key={record.exercise}
-                className="rounded-xl border border-zinc-200 bg-zinc-50 p-3"
+                className="rounded-2xl border border-line bg-surface-soft p-3"
               >
-                <p className="flex items-center gap-1.5 text-sm font-medium capitalize text-zinc-900">
-                  <Trophy className="size-4 text-amber-500" aria-hidden="true" />
+                <p className="flex items-center gap-1.5 text-sm font-semibold capitalize text-ink">
+                  <Flame
+                    className="size-4 text-[var(--accent)]"
+                    aria-hidden="true"
+                  />
                   {record.exercise}
                 </p>
-                <p className="mt-1 text-xs text-zinc-600">
+                <p className="mt-1 text-xs text-ink-muted">
                   {record.maxReps !== null
                     ? `Best: ${record.maxReps} reps`
                     : record.maxDistanceKm !== null
@@ -298,26 +354,37 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">Recent workouts</h2>
+      <Card accent="workouts">
+        <CardTitle
+          action={
+            <span className="text-xs font-semibold text-ink-muted">
+              Last {Math.min(snapshot.logs.length, 12)}
+            </span>
+          }
+        >
+          Recent workouts
+        </CardTitle>
         {snapshot.logs.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            No workouts yet. Your first set is one tap away.
-          </p>
+          <EmptyState
+            emoji="💪"
+            title="No workouts yet"
+            description="Your first set is one tap away — start with a quick win."
+            className="mt-3"
+          />
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-line">
             {snapshot.logs.map((log) => (
               <li
                 key={log.id}
-                className="flex items-center justify-between gap-3 py-2.5"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium capitalize text-zinc-900">
+                  <p className="truncate text-sm font-semibold capitalize text-ink">
                     {log.exercise}
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-ink-muted">
                     {logDetail(log)} · {formatDate(log.createdAt)}
                   </p>
                 </div>
@@ -326,7 +393,7 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
                   aria-label={`Delete ${log.exercise} workout`}
                   disabled={busy !== null}
                   onClick={() => remove(log.id)}
-                  className="rounded-lg p-2 text-zinc-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+                  className="grid size-11 place-items-center rounded-xl text-ink-muted transition hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
@@ -334,7 +401,7 @@ export function WorkoutsClient({ snapshot }: { snapshot: WorkoutSnapshot }) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

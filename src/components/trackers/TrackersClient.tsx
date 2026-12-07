@@ -11,14 +11,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Droplets, Moon, Scale } from "lucide-react";
+import { Droplets, Moon, Plus, Scale } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { EnergyRating } from "@/components/ui/EnergyRating";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { useToast } from "@/components/ui/Toast";
+import { WaterGlass } from "@/components/ui/WaterGlass";
 import { friendlyError, postJson } from "@/lib/client";
 import type { TrackerAction } from "@/lib/schemas";
 import type { TrackerSnapshot } from "@/lib/queries";
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200";
+  "mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25";
 
 function formatDay(value: string): string {
   return value.slice(5);
@@ -26,17 +32,17 @@ function formatDay(value: string): string {
 
 export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [sleepKey, setSleepKey] = useState(0);
 
   async function send(action: TrackerAction, message: string) {
     setBusy(action.type);
     setError(null);
-    setNotice(null);
     try {
       await postJson("/api/trackers", action);
-      setNotice(message);
+      toast.show(message);
       router.refresh();
     } catch (cause) {
       setError(friendlyError(cause, "Something went wrong"));
@@ -60,6 +66,7 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
       "Sleep logged.",
     );
     form.reset();
+    setSleepKey((current) => current + 1);
   }
 
   async function onWeightSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -80,43 +87,60 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
     ...hydration.series.map((point) => point.ml),
     1,
   );
+  const waterLeft = Math.max(hydration.goalMl - hydration.todayMl, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5" data-accent="trackers">
       {error ? (
         <p
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger animate-pop rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {error}
         </p>
       ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800"
-        >
-          {notice}
-        </p>
-      ) : null}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-          <Droplets className="size-4 text-sky-500" aria-hidden="true" />
+      <Card accent="trackers" hero>
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Droplets
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+          action={
+            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-ink)]">
+              {waterLeft === 0 ? "Goal reached 💧" : `${waterLeft} ml to go`}
+            </span>
+          }
+        >
           Hydration
-        </h2>
-        <div className="mt-3">
-          <ProgressBar
-            label="Today"
-            value={hydration.todayMl}
-            goal={hydration.goalMl}
-            unit="ml"
-            colorClassName="bg-sky-500"
-          />
+        </CardTitle>
+
+        <div className="mt-4 flex items-center gap-5">
+          <WaterGlass value={hydration.todayMl} goal={hydration.goalMl} />
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-3xl font-extrabold text-ink">
+              {hydration.todayMl}
+              <span className="text-sm font-semibold text-ink-muted"> ml</span>
+            </p>
+            <p className="mb-2 text-xs text-ink-muted">
+              of {hydration.goalMl} ml today
+            </p>
+            <ProgressBar
+              label="Water"
+              value={hydration.todayMl}
+              goal={hydration.goalMl}
+              unit="ml"
+            />
+          </div>
         </div>
+
         <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
+          <Button
+            variant="accent"
             disabled={busy !== null}
             onClick={() =>
               send(
@@ -124,12 +148,12 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
                 "+250 ml of water logged.",
               )
             }
-            className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60"
           >
-            +250 ml
-          </button>
-          <button
-            type="button"
+            <Plus className="size-4" aria-hidden="true" />
+            250 ml
+          </Button>
+          <Button
+            variant="secondary"
             disabled={busy !== null}
             onClick={() =>
               send(
@@ -137,49 +161,59 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
                 "+500 ml of water logged.",
               )
             }
-            className="rounded-xl border border-sky-300 bg-white px-4 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 disabled:opacity-60"
           >
-            +500 ml
-          </button>
+            <Plus className="size-4" aria-hidden="true" />
+            500 ml
+          </Button>
         </div>
 
-        <div className="mt-5">
-          <p className="text-xs font-medium text-zinc-500">Last 7 days</p>
-          <div className="mt-2 flex h-24 items-end gap-2">
+        <div className="mt-5 rounded-2xl border border-line bg-surface-soft p-4">
+          <p className="text-xs font-semibold text-ink-muted">Last 7 days</p>
+          <div className="mt-3 flex h-24 items-end gap-2">
             {hydration.series.map((point) => (
               <div
                 key={point.date}
-                className="flex flex-1 flex-col items-center gap-1"
+                className="flex h-full flex-1 flex-col items-center gap-1"
               >
-                <div
-                  className="w-full rounded-t bg-sky-400"
-                  style={{
-                    height: `${Math.max((point.ml / maxWater) * 100, 2)}%`,
-                  }}
-                  title={`${point.ml} ml on ${point.date}`}
-                />
-                <span className="text-[10px] text-zinc-500">
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-t-md bg-[var(--accent)] opacity-80 transition-[height] duration-500"
+                    style={{
+                      height: `${Math.max((point.ml / maxWater) * 100, 4)}%`,
+                    }}
+                    title={`${point.ml} ml on ${point.date}`}
+                  />
+                </div>
+                <span className="text-[10px] text-ink-muted">
                   {formatDay(point.date)}
                 </span>
               </div>
             ))}
           </div>
         </div>
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-          <Moon className="size-4 text-indigo-500" aria-hidden="true" />
+      <Card accent="trackers">
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Moon
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+        >
           Sleep &amp; energy
-        </h2>
-        <p className="mt-2 text-sm text-zinc-600">
+        </CardTitle>
+        <p className="mt-2 text-sm text-ink-soft">
           {sleep.latest
-            ? `Last logged: ${sleep.latest.hours}h, energy ${sleep.latest.energy}/5.`
-            : "No sleep logged yet."}
+            ? `Last logged: ${sleep.latest.hours}h, feeling ${sleep.latest.energy}/5.`
+            : "No sleep logged yet — add last night to see your rhythm."}
         </p>
         <form onSubmit={onSleepSubmit} className="mt-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs font-medium text-zinc-600">
+          <div className="grid grid-cols-2 items-end gap-3">
+            <label className="text-xs font-semibold text-ink-soft">
               Hours slept
               <input
                 name="hours"
@@ -191,41 +225,43 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
                 className={inputClass}
               />
             </label>
-            <label className="text-xs font-medium text-zinc-600">
-              Energy (1–5)
-              <select name="energy" defaultValue="3" className={inputClass}>
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <EnergyRating key={sleepKey} />
           </div>
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
-          >
+          <Button type="submit" variant="accent" disabled={busy !== null}>
             {busy === "sleep" ? "Saving…" : "Log sleep"}
-          </button>
+          </Button>
         </form>
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-          <Scale className="size-4 text-amber-600" aria-hidden="true" />
+      <Card accent="trackers">
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Scale
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+          action={
+            weight.latest ? (
+              <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-ink)]">
+                {weight.latest.weightKg} kg
+              </span>
+            ) : undefined
+          }
+        >
           Weight
-        </h2>
-        <p className="mt-2 text-sm text-zinc-600">
+        </CardTitle>
+        <p className="mt-2 text-sm text-ink-soft">
           {weight.latest
             ? `Latest: ${weight.latest.weightKg} kg on ${new Date(
                 weight.latest.createdAt,
               ).toLocaleDateString()}.`
             : "No weight logged yet."}
         </p>
-        <form onSubmit={onWeightSubmit} className="mt-4 flex flex-wrap gap-2">
-          <label className="flex-1 text-xs font-medium text-zinc-600">
+        <form onSubmit={onWeightSubmit} className="mt-4 flex flex-wrap items-end gap-2">
+          <label className="min-w-32 flex-1 text-xs font-semibold text-ink-soft">
             Weight (kg)
             <input
               name="weightKg"
@@ -237,13 +273,9 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
               className={inputClass}
             />
           </label>
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="self-end rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-60"
-          >
+          <Button type="submit" variant="accent" disabled={busy !== null}>
             {busy === "weight" ? "Saving…" : "Log weight"}
-          </button>
+          </Button>
         </form>
 
         {weight.series.length > 1 ? (
@@ -254,30 +286,36 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
                 accessibilityLayer
                 margin={{ top: 4, right: 8, bottom: 0, left: -20 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
                 <XAxis
                   dataKey="date"
                   tickFormatter={formatDay}
-                  tick={{ fontSize: 10, fill: "#71717a" }}
+                  tick={{ fontSize: 10, fill: "var(--ink-muted)" }}
                   interval={4}
                   tickLine={false}
                 />
                 <YAxis
                   domain={["dataMin - 2", "dataMax + 2"]}
-                  tick={{ fontSize: 10, fill: "#71717a" }}
+                  tick={{ fontSize: 10, fill: "var(--ink-muted)" }}
                   tickLine={false}
                   axisLine={false}
                   width={40}
                 />
                 <Tooltip
                   labelFormatter={(value) => `Date: ${String(value)}`}
-                  contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                  contentStyle={{
+                    fontSize: 12,
+                    borderRadius: 12,
+                    background: "var(--surface)",
+                    border: "1px solid var(--line)",
+                    color: "var(--ink)",
+                  }}
                 />
                 <Line
                   type="monotone"
                   dataKey="kg"
                   name="Weight (kg)"
-                  stroke="#d97706"
+                  stroke="var(--accent)"
                   strokeWidth={2}
                   dot={false}
                 />
@@ -285,11 +323,14 @@ export function TrackersClient({ snapshot }: { snapshot: TrackerSnapshot }) {
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="mt-4 text-xs text-zinc-500">
-            Log at least two weigh-ins to see a trend line.
-          </p>
+          <EmptyState
+            emoji="⚖️"
+            title="No trend line yet"
+            description="Log at least two weigh-ins to see your trend."
+            className="mt-4"
+          />
         )}
-      </section>
+      </Card>
     </div>
   );
 }

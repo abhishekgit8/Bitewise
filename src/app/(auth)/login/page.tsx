@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Leaf } from "lucide-react";
+import { Leaf, ShieldCheck, Sparkles } from "lucide-react";
 import { auth, signIn } from "@/auth";
 import { ClearCacheOnLogin } from "@/components/pwa/ClearCacheOnLogin";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { buttonClasses } from "@/components/ui/Button";
 import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -52,34 +54,50 @@ export default async function LoginPage({
   }
 
   return (
-    <main className="pt-safe pb-safe mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4">
+    <main className="pt-safe pb-safe relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center overflow-hidden px-4 py-10">
       <ClearCacheOnLogin />
-      <div className="flex items-center gap-2">
-        <span className="grid size-10 place-items-center rounded-xl bg-brand-600 text-white">
-          <Leaf className="size-5" aria-hidden="true" />
-        </span>
-        <span className="text-xl font-semibold tracking-tight">BiteWise</span>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-24 -top-24 -z-10 size-72 rounded-full bg-[var(--brand-1)] opacity-20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 -right-16 -z-10 size-72 rounded-full bg-[var(--brand-3)] opacity-15 blur-3xl"
+      />
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="brand-surface grid size-11 place-items-center rounded-2xl text-white shadow-glow">
+            <Leaf className="size-5" aria-hidden="true" />
+          </span>
+          <span className="font-display text-xl font-extrabold tracking-tight text-ink">
+            Bite<span className="brand-text">Wise</span>
+          </span>
+        </div>
+        <ThemeToggle />
       </div>
 
-      <h1 className="mt-8 text-2xl font-semibold tracking-tight">
+      <h1 className="mt-10 font-display text-[34px] font-extrabold leading-tight tracking-tight text-ink">
         Welcome back
       </h1>
-      <p className="mt-2 text-sm leading-6 text-zinc-600">
+      <p className="mt-2 text-sm leading-6 text-ink-soft">
         Sign in to keep your nutrition, workouts and safety profile in sync
-        across devices. Your session stays signed in for 60 days.
+        across devices. Your session stays signed in for 60 days, so daily life
+        just keeps flowing.
       </p>
 
       {errorMessage ? (
         <p
           role="alert"
-          className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger mt-5 rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {errorMessage}
         </p>
       ) : null}
 
       {googleConfigured ? null : (
-        <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="status-caution mt-5 rounded-2xl border px-4 py-3 text-sm">
           Google OAuth keys aren&apos;t configured yet. Add{" "}
           <code className="font-mono text-xs">AUTH_GOOGLE_ID</code> and{" "}
           <code className="font-mono text-xs">AUTH_GOOGLE_SECRET</code> to{" "}
@@ -90,7 +108,11 @@ export default async function LoginPage({
       <form action={signInWithGoogle} className="mt-6">
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm font-semibold text-zinc-800 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className={buttonClasses(
+            "secondary",
+            "lg",
+            "w-full border-line-strong bg-surface text-ink shadow-soft",
+          )}
         >
           <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
             <path
@@ -114,7 +136,24 @@ export default async function LoginPage({
         </button>
       </form>
 
-      <p className="mt-6 text-xs leading-5 text-zinc-500">
+      <div className="mt-6 grid gap-2 text-xs text-ink-soft">
+        <p className="flex items-center gap-2">
+          <Sparkles
+            className="size-3.5 shrink-0 text-brand-500"
+            aria-hidden="true"
+          />
+          Friendly, AI-assisted checks — never a replacement for your doctor.
+        </p>
+        <p className="flex items-start gap-2">
+          <ShieldCheck
+            className="mt-0.5 size-3.5 shrink-0 text-brand-500"
+            aria-hidden="true"
+          />
+          Your medications and allergies stay private to your account.
+        </p>
+      </div>
+
+      <p className="mt-6 text-xs leading-5 text-ink-muted">
         By continuing you agree to use BiteWise as an informational tool only.
         It is not a medical device and does not replace your doctor or
         pharmacist.

@@ -1,15 +1,12 @@
 import { redirect } from "next/navigation";
+import { History } from "lucide-react";
 import { auth } from "@/auth";
-import { Card } from "@/components/ui/Card";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { VerdictBadge } from "@/components/ui/RiskBadge";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
 import { getProfile, getRecentScans } from "@/lib/queries";
-
-const VERDICT_BADGE: Record<string, string> = {
-  GOOD: "bg-emerald-50 text-emerald-700",
-  OKAY: "bg-amber-50 text-amber-800",
-  POOR: "bg-rose-50 text-rose-700",
-};
 
 export default async function ScannerPage() {
   const session = await auth();
@@ -29,51 +26,61 @@ export default async function ScannerPage() {
     <div className="mx-auto w-full max-w-3xl py-8">
       <PageHeader
         emoji="📷"
+        accent="scanner"
         title="Scanner"
         description="Scan a grocery barcode for a personalised risk score, pros, cons and allergy alerts."
       />
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         <BarcodeScanner profileIncomplete={profileIncomplete} />
 
-        <Card>
-          <h2 className="font-semibold text-zinc-900">Recent scans</h2>
+        <Card accent="scanner">
+          <CardTitle
+            icon={
+              <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+                <History
+                  className="size-4 text-[var(--accent)]"
+                  aria-hidden="true"
+                />
+              </span>
+            }
+          >
+            Recent scans
+          </CardTitle>
           {recent.length === 0 ? (
-            <p className="mt-2 text-sm text-zinc-500">
-              Products you scan will show up here.
-            </p>
+            <EmptyState
+              emoji="🛒"
+              title="No scans yet"
+              description="Products you scan will show up here."
+              className="mt-3"
+            />
           ) : (
-            <ul className="mt-3 divide-y divide-zinc-100">
+            <ul className="mt-3 divide-y divide-line">
               {recent.map((scan) => (
                 <li
                   key={scan.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
+                  className="flex items-center justify-between gap-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm text-zinc-800">
+                    <p className="truncate text-sm font-semibold text-ink">
                       {scan.productName ?? `Barcode ${scan.barcode}`}
                     </p>
-                    <p className="font-mono text-[11px] text-zinc-500">
+                    <p className="font-mono text-[11px] text-ink-muted">
                       {scan.barcode}
                     </p>
                   </div>
                   <span className="flex shrink-0 items-center gap-2">
                     {scan.riskScore !== null ? (
-                      <span className="text-sm font-semibold text-zinc-700">
+                      <span className="text-sm font-bold text-ink-soft">
                         {scan.riskScore}
                       </span>
                     ) : null}
-                    {scan.verdict ? (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          VERDICT_BADGE[scan.verdict] ??
-                          "bg-zinc-100 text-zinc-600"
-                        }`}
-                      >
-                        {scan.verdict}
-                      </span>
+                    {scan.verdict === "GOOD" ||
+                    scan.verdict === "OKAY" ||
+                    scan.verdict === "POOR" ? (
+                      <VerdictBadge verdict={scan.verdict} />
                     ) : null}
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-ink-muted">
                       {new Date(scan.createdAt).toLocaleDateString(undefined, {
                         month: "short",
                         day: "numeric",

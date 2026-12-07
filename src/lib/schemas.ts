@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AiSource } from "./ai/types";
 
 /**
  * Shared request schemas. Imported by both the route handlers (validation) and
@@ -223,6 +224,10 @@ export type BarcodeResponse =
       product: BarcodeProduct;
       analysis: BarcodeAnalysis;
       profileIncomplete: boolean;
+      /** Which provider/model produced the analysis (metadata only). */
+      source?: AiSource | null;
+      /** True when the analysis came from rules because the AI was unavailable. */
+      aiUnavailable?: boolean;
     }
   | { status: "not_found" }
   /** Open Food Facts (the data source) could not be reached. */
@@ -287,6 +292,10 @@ export type InteractionResponse =
       ingredients: string[];
       /** True when the user has no medications/allergies saved yet. */
       profileIncomplete: boolean;
+      /** Which provider/model produced the analysis (metadata only). */
+      source?: AiSource | null;
+      /** True when the analysis came from rules because the AI was unavailable. */
+      aiUnavailable?: boolean;
     }
   | {
       status: "sleeping";

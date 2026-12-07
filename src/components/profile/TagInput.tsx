@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 
 type TagInputProps = {
@@ -12,6 +13,7 @@ type TagInputProps = {
   onChange: (values: string[]) => void;
 };
 
+/** Chip editor for medications/allergies: pills pop in and out on change. */
 export function TagInput({
   id,
   label,
@@ -21,6 +23,7 @@ export function TagInput({
   onChange,
 }: TagInputProps) {
   const [draft, setDraft] = useState("");
+  const reduceMotion = useReducedMotion() ?? false;
 
   function addDraft(raw: string) {
     const value = raw.replace(/,/g, " ").trim();
@@ -36,17 +39,24 @@ export function TagInput({
     <div>
       <label
         htmlFor={id}
-        className="block text-sm font-medium text-zinc-800"
+        className="block text-sm font-semibold text-ink"
       >
         {label}
       </label>
-      <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>
+      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
 
-      {values.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-1.5">
+      <ul className="mt-2.5 flex flex-wrap gap-1.5">
+        <AnimatePresence initial={false}>
           {values.map((value) => (
-            <li key={value}>
-              <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1.5 text-xs font-medium text-brand-800">
+            <motion.li
+              key={value}
+              layout={!reduceMotion}
+              initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={reduceMotion ? undefined : { scale: 0.8, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+            >
+              <span className="accent-pill inline-flex items-center gap-1 rounded-full py-1 pl-3 pr-1 text-xs font-semibold">
                 {value}
                 <button
                   type="button"
@@ -54,15 +64,19 @@ export function TagInput({
                   onClick={() =>
                     onChange(values.filter((item) => item !== value))
                   }
-                  className="rounded-full p-0.5 transition hover:bg-brand-200"
+                  className="relative rounded-full p-1 transition hover:bg-black/10 after:absolute after:-inset-2 dark:hover:bg-white/15"
                 >
                   <X className="size-3" aria-hidden="true" />
                 </button>
               </span>
-            </li>
+            </motion.li>
           ))}
-        </ul>
-      ) : null}
+        </AnimatePresence>
+
+        {values.length === 0 ? (
+          <li className="text-xs italic text-ink-muted">Nothing added yet.</li>
+        ) : null}
+      </ul>
 
       <input
         id={id}
@@ -83,10 +97,10 @@ export function TagInput({
         }}
         onBlur={() => addDraft(draft)}
         placeholder={placeholder}
-        className="mt-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        className="mt-2 min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
       />
-      <p className="mt-1 text-[11px] text-zinc-500">
-        Press Enter or comma to add. Backspace removes the last chip.
+      <p className="mt-1 text-[11px] text-ink-muted">
+        Press Enter or comma to add. Backspace removes the last one.
       </p>
     </div>
   );

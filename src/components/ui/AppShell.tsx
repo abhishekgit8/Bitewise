@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Leaf, LogOut } from "lucide-react";
 import { signOut } from "@/auth";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { BottomNav, SidebarNav } from "@/components/ui/NavLinks";
 
 type AppShellProps = {
@@ -22,11 +23,13 @@ function SignOutButton({ compact = false }: { compact?: boolean }) {
     >
       <button
         type="submit"
-        className={`inline-flex items-center gap-2 rounded-xl text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-          compact ? "p-2" : "w-full px-3 py-2"
+        className={`inline-flex items-center gap-2 rounded-2xl font-semibold text-ink-soft transition hover:bg-surface-muted hover:text-ink active:scale-95 ${
+          compact
+            ? "size-11 justify-center border border-line bg-surface/80"
+            : "w-full px-3 py-2 text-sm"
         }`}
       >
-        <LogOut className="size-4" aria-hidden="true" />
+        <LogOut className="size-[18px]" aria-hidden="true" />
         <span className={compact ? "sr-only" : ""}>Sign out</span>
       </button>
     </form>
@@ -37,51 +40,67 @@ function Brand() {
   return (
     <Link
       href="/"
-      className="flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+      className="group flex min-h-11 items-center gap-2.5 rounded-2xl"
+      aria-label="BiteWise home"
     >
-      <span className="grid size-9 place-items-center rounded-xl bg-brand-600 text-white">
+      <span className="brand-surface grid size-10 place-items-center rounded-2xl text-white shadow-glow transition motion-safe:group-hover:-rotate-6">
         <Leaf className="size-5" aria-hidden="true" />
       </span>
-      <span className="text-lg font-semibold tracking-tight text-zinc-900">
-        BiteWise
+      <span className="font-display text-xl font-extrabold tracking-tight text-ink">
+        Bite<span className="brand-text">Wise</span>
       </span>
     </Link>
   );
 }
 
 export function AppShell({ user, children }: AppShellProps) {
-  const displayName =
-    user.name?.trim() || user.email?.split("@")[0] || "there";
+  const displayName = user.name?.trim() || user.email?.split("@")[0] || "there";
+  const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="hidden border-r border-zinc-200 bg-white p-4 lg:flex lg:h-dvh lg:flex-col lg:sticky lg:top-0">
-        <div className="px-1 py-2">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/55 p-4 backdrop-blur-xl lg:flex">
+        <div className="px-1.5 py-2">
           <Brand />
         </div>
+
         <SidebarNav />
-        <div className="mt-auto space-y-3 border-t border-zinc-200 pt-4">
-          <div className="px-2">
-            <p className="truncate text-sm font-medium text-zinc-900">
-              {displayName}
-            </p>
-            {user.email ? (
-              <p className="truncate text-xs text-zinc-500">{user.email}</p>
-            ) : null}
+
+        <div className="mt-auto space-y-3 border-t border-line pt-4">
+          <div className="flex items-center gap-2.5 px-1">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 font-display text-sm font-extrabold text-brand-700 dark:bg-brand-900/60 dark:text-brand-200">
+              {initial}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">
+                {displayName}
+              </p>
+              {user.email ? (
+                <p className="truncate text-xs text-ink-muted">{user.email}</p>
+              ) : null}
+            </div>
           </div>
-          <SignOutButton />
+          <div className="flex items-center gap-2">
+            <div className="flex-1">
+              <SignOutButton />
+            </div>
+            <ThemeToggle />
+          </div>
         </div>
       </aside>
 
       <div className="flex min-h-dvh flex-col">
-        <header className="pt-safe sticky top-0 z-20 border-b border-zinc-200 bg-white/90 backdrop-blur lg:hidden">
-          <div className="flex items-center justify-between px-4 py-3">
+        <header className="glass pt-safe sticky top-0 z-30 border-b border-line/80 lg:hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5">
             <Brand />
-            <SignOutButton compact />
+            <div className="flex items-center gap-1.5">
+              <ThemeToggle />
+              <SignOutButton compact />
+            </div>
           </div>
         </header>
 
-        <main id="main" className="flex-1 px-4 pb-28 lg:px-8 lg:pb-10">
+        <main id="main" className="flex-1 px-4 pb-nav pt-6 lg:px-8 lg:pb-14">
           {children}
         </main>
       </div>

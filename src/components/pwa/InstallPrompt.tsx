@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Download, Share, X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -13,7 +14,7 @@ interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
 }
 
-const DISMISS_KEY = "vp:install-dismissed-at";
+const DISMISS_KEY = "bitewise:install-dismissed-at";
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 
 type Mode = "hidden" | "ios" | "install";
@@ -82,28 +83,29 @@ export function InstallPrompt() {
   return (
     <aside
       aria-label="Install BiteWise"
-      className="fixed inset-x-3 bottom-24 z-40 rounded-2xl border border-brand-200 bg-white p-4 shadow-lg lg:bottom-4 lg:left-auto lg:right-4 lg:w-96"
+      className="glass hero-edge fixed inset-x-3 bottom-24 z-40 overflow-hidden rounded-card border border-line p-4 shadow-lift lg:bottom-4 lg:left-auto lg:right-4 lg:w-96"
     >
+      <div aria-hidden="true" className="accent-strip absolute inset-x-0 top-0 h-1" />
       <div className="flex items-start gap-3">
         <Image
           src="/icons/icon-192.png"
           alt=""
           width={44}
           height={44}
-          className="rounded-xl"
+          className="rounded-2xl shadow-soft"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-zinc-900">
+          <p className="font-display text-sm font-bold text-ink">
             Keep BiteWise on your home screen
           </p>
           {mode === "ios" ? (
-            <p className="mt-1 text-xs leading-5 text-zinc-600">
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
               Tap <Share className="inline size-3.5" aria-hidden="true" />{" "}
-              Share, then <strong>Add to Home Screen</strong>. It opens
-              full-screen and works offline.
+              Share, then <strong className="text-ink">Add to Home Screen</strong>
+              . It opens full-screen and works offline.
             </p>
           ) : (
-            <p className="mt-1 text-xs leading-5 text-zinc-600">
+            <p className="mt-1 text-xs leading-5 text-ink-soft">
               Install the app for one-tap access, a full-screen layout and
               offline support.
             </p>
@@ -113,21 +115,22 @@ export function InstallPrompt() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss install prompt"
-          className="rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          className="rounded-xl p-2 text-ink-muted transition hover:bg-surface-muted hover:text-ink"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
 
       {mode === "install" ? (
-        <button
+        <Button
           type="button"
+          variant="primary"
+          className="mt-3 w-full"
           onClick={install}
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         >
           <Download className="size-4" aria-hidden="true" />
           Add to home screen
-        </button>
+        </Button>
       ) : null}
     </aside>
   );

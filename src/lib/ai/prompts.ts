@@ -1,5 +1,4 @@
-import "server-only";
-import type { ChatMessage } from "@/lib/ai/openrouter";
+import type { ChatMessage } from "./types";
 
 /**
  * Prompt text for all three AI steps.

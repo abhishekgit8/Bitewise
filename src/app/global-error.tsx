@@ -20,8 +20,8 @@ export default function GlobalError({
           display: "grid",
           placeItems: "center",
           padding: "1.5rem",
-          background: "#fafafa",
-          color: "#18181b",
+          background: "#fdf7f1",
+          color: "#241a2e",
           fontFamily:
             "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
         }}
@@ -30,16 +30,16 @@ export default function GlobalError({
           style={{
             maxWidth: "28rem",
             width: "100%",
-            border: "1px solid #e4e4e7",
-            borderRadius: "1rem",
+            border: "1px solid #f1e2d7",
+            borderRadius: "1.5rem",
             background: "#ffffff",
             padding: "1.5rem",
             textAlign: "center",
-            boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+            boxShadow: "0 16px 40px -22px rgba(36,26,46,0.28)",
           }}
         >
-          <h1 style={{ margin: 0, fontSize: "1.25rem" }}>BiteWise needs a refresh</h1>
-          <p style={{ marginTop: "0.5rem", fontSize: "0.875rem", lineHeight: 1.6, color: "#52525b" }}>
+          <h1 style={{ margin: 0, fontSize: "1.35rem" }}>BiteWise needs a refresh</h1>
+          <p style={{ marginTop: "0.5rem", fontSize: "0.875rem", lineHeight: 1.6, color: "#56445f" }}>
             The app failed to start this screen. Your saved data is safe. Reload
             to continue.
           </p>
@@ -56,7 +56,7 @@ export default function GlobalError({
               width: "100%",
               border: 0,
               borderRadius: "0.75rem",
-              background: "#059669",
+              background: "#7c3aed",
               color: "#ffffff",
               padding: "0.6rem 1rem",
               fontSize: "0.875rem",

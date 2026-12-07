@@ -17,6 +17,20 @@ const REASON_COPY: Record<AiSleepingReason, string> = {
     "The AI hit a small snag. Nothing was lost, and the rest of BiteWise keeps working.",
 };
 
+/* Deterministic positions so server and client markup match. */
+const STARS = [
+  { top: "12%", left: "8%", size: 3, delay: "0s" },
+  { top: "22%", left: "22%", size: 2, delay: "0.6s" },
+  { top: "9%", left: "44%", size: 2.5, delay: "1.2s" },
+  { top: "18%", left: "68%", size: 2, delay: "0.3s" },
+  { top: "8%", left: "88%", size: 3, delay: "1.6s" },
+  { top: "38%", left: "94%", size: 2, delay: "0.9s" },
+  { top: "46%", left: "6%", size: 2.5, delay: "1.9s" },
+  { top: "62%", left: "90%", size: 2, delay: "2.2s" },
+  { top: "72%", left: "12%", size: 2, delay: "1.4s" },
+  { top: "58%", left: "34%", size: 1.5, delay: "2.5s" },
+];
+
 type AiSleepingStateProps = {
   reason: AiSleepingReason;
   onRetry?: () => void;
@@ -36,8 +50,10 @@ export function AiSleepingState({
   cooldownSeconds = 10,
   children,
 }: AiSleepingStateProps) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotion() ?? false;
   const [cooldown, setCooldown] = useState(cooldownSeconds);
+  const ready = cooldown <= 0;
+  const progress = Math.max(0, Math.min(1, cooldown / cooldownSeconds));
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -50,137 +66,170 @@ export function AiSleepingState({
       <section
         role="status"
         aria-live="polite"
-        className="relative overflow-hidden rounded-3xl border border-indigo-300/30 bg-gradient-to-br from-twilight-800 via-twilight-700 to-indigo-900 p-6 text-white shadow-lg"
+        className="relative isolate overflow-hidden rounded-[2rem] border border-indigo-300/25 bg-gradient-to-br from-twilight-900 via-twilight-800 to-indigo-900 p-6 text-white shadow-lift sm:p-8"
       >
+        {/* Aurora wash */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-indigo-400/30 blur-3xl"
+          className="animate-drift pointer-events-none absolute -left-20 -top-24 size-72 rounded-full bg-fuchsia-500/25 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-12 size-56 rounded-full bg-emerald-400/20 blur-3xl"
+          className="animate-drift pointer-events-none absolute -bottom-28 -right-10 size-80 rounded-full bg-emerald-400/20 blur-3xl [animation-delay:-6s]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/3 top-1/3 size-56 rounded-full bg-indigo-400/25 blur-3xl"
         />
 
-        <div className="relative flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:text-left">
+        {/* Twinkling stars */}
+        {STARS.map((star, index) => (
+          <span
+            key={index}
+            aria-hidden="true"
+            className="animate-twinkle pointer-events-none absolute rounded-full bg-indigo-100"
+            style={{
+              top: star.top,
+              left: star.left,
+              width: star.size,
+              height: star.size,
+              animationDelay: reduceMotion ? "0s" : star.delay,
+            }}
+          />
+        ))}
+
+        {/* Drifting clouds */}
+        <div
+          aria-hidden="true"
+          className="animate-drift pointer-events-none absolute bottom-6 left-0 h-10 w-40 rounded-full bg-white/[0.06] blur-md"
+        />
+        <div
+          aria-hidden="true"
+          className="animate-drift pointer-events-none absolute bottom-16 right-6 h-8 w-28 rounded-full bg-white/[0.05] blur-md [animation-delay:-9s]"
+        />
+
+        <div className="relative flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:text-left">
           <div className="shrink-0" aria-hidden="true">
-            <svg
-              viewBox="0 0 200 120"
-              className="h-28 w-44"
-              role="presentation"
-            >
-              <circle cx="158" cy="26" r="16" fill="#c7d2fe" opacity="0.85" />
-              <circle cx="150" cy="20" r="14" fill="#312e81" />
-              <ellipse cx="82" cy="88" rx="52" ry="24" fill="#eef2ff" />
-              <circle cx="58" cy="78" r="22" fill="#eef2ff" />
-              <circle cx="86" cy="70" r="26" fill="#eef2ff" />
-              <circle cx="112" cy="80" r="19" fill="#eef2ff" />
-              <path
-                d="M52 84q6 5 12 0"
-                stroke="#4f46e5"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M96 82q6 5 12 0"
-                stroke="#4f46e5"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M76 94q8 4 16 0"
-                stroke="#6366f1"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <motion.text
-                x="128"
-                y="58"
-                fill="#c7d2fe"
-                fontSize="15"
-                fontWeight="700"
-                initial={false}
-                animate={
-                  reduceMotion
-                    ? undefined
-                    : { opacity: [0, 1, 1, 0], y: [4, -2, -10, -18] }
-                }
-                transition={{
-                  duration: 3.6,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              >
-                z
-              </motion.text>
-              <motion.text
-                x="142"
-                y="44"
-                fill="#a5b4fc"
-                fontSize="20"
-                fontWeight="700"
-                initial={false}
-                animate={
-                  reduceMotion
-                    ? undefined
-                    : { opacity: [0, 1, 1, 0], y: [4, -4, -14, -24] }
-                }
-                transition={{
-                  duration: 3.6,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: 0.5,
-                }}
-              >
-                z
-              </motion.text>
-              <motion.text
-                x="160"
-                y="30"
-                fill="#818cf8"
-                fontSize="26"
-                fontWeight="700"
-                initial={false}
-                animate={
-                  reduceMotion
-                    ? undefined
-                    : { opacity: [0, 1, 1, 0], y: [4, -6, -18, -30] }
-                }
-                transition={{
-                  duration: 3.6,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: 1,
-                }}
-              >
-                Z
-              </motion.text>
+            <svg viewBox="0 0 210 130" className="h-32 w-52">
+              <defs>
+                <radialGradient id="bw-moon-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#c7d2fe" stopOpacity="0.5" />
+                  <stop offset="100%" stopColor="#c7d2fe" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              <circle cx="168" cy="34" r="34" fill="url(#bw-moon-glow)" />
+              <circle cx="168" cy="34" r="17" fill="#dbeafe" />
+              <circle cx="176" cy="28" r="15" fill="#1e1b4b" />
+
+              <g className={reduceMotion ? undefined : "animate-float"}>
+                <ellipse cx="86" cy="96" rx="54" ry="24" fill="#eef2ff" />
+                <circle cx="60" cy="84" r="23" fill="#eef2ff" />
+                <circle cx="90" cy="76" r="27" fill="#eef2ff" />
+                <circle cx="118" cy="86" r="20" fill="#eef2ff" />
+
+                {/* closed, sleepy eyes */}
+                <path
+                  d="M56 88q7 6 14 0"
+                  stroke="#4f46e5"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <path
+                  d="M102 88q7 6 14 0"
+                  stroke="#4f46e5"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                {/* blush */}
+                <circle cx="48" cy="97" r="5" fill="#fda4af" opacity="0.55" />
+                <circle cx="124" cy="97" r="5" fill="#fda4af" opacity="0.55" />
+                {/* little smile */}
+                <path
+                  d="M80 101q8 5 16 0"
+                  stroke="#6366f1"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              </g>
+
+              {[
+                { x: 138, y: 66, size: 15, delay: 0 },
+                { x: 152, y: 50, size: 20, delay: 0.55 },
+                { x: 170, y: 34, size: 26, delay: 1.1 },
+              ].map((z) => (
+                <motion.text
+                  key={z.x}
+                  x={z.x}
+                  y={z.y}
+                  fill="#c7d2fe"
+                  fontSize={z.size}
+                  fontWeight="800"
+                  initial={false}
+                  animate={
+                    reduceMotion
+                      ? undefined
+                      : { opacity: [0, 1, 1, 0], y: [4, -4, -16, -26] }
+                  }
+                  transition={{
+                    duration: 3.6,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                    delay: z.delay,
+                  }}
+                >
+                  Z
+                </motion.text>
+              ))}
             </svg>
           </div>
 
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold">
+            <h2 className="font-display text-lg font-extrabold sm:text-xl">
               Our AI chef is taking a quick power nap 🌙
             </h2>
             <p className="mt-1 text-sm font-medium text-indigo-100">
-              free-tier energy is recharging — your data is safe.
+              Free-tier energy is recharging — your data is safe.
             </p>
-            <p className="mt-3 text-sm leading-6 text-indigo-100/90">
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-indigo-100/90 sm:mx-0">
               {REASON_COPY[reason]}
             </p>
 
             {onRetry ? (
-              <button
-                type="button"
-                onClick={onRetry}
-                disabled={cooldown > 0}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white/95 px-4 py-2 text-sm font-semibold text-twilight-900 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                {cooldown > 0 ? `Wake up in ${cooldown}s` : "Wake up & retry"}
-              </button>
+              <div className="mt-4 inline-flex flex-col items-stretch gap-2">
+                <motion.button
+                  type="button"
+                  onClick={onRetry}
+                  disabled={!ready}
+                  whileTap={ready && !reduceMotion ? { scale: 0.96 } : undefined}
+                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-bold transition ${
+                    ready
+                      ? "animate-pop bg-white text-twilight-900 shadow-lg hover:bg-indigo-50"
+                      : "cursor-not-allowed bg-white/15 text-white/75"
+                  }`}
+                >
+                  <RotateCcw
+                    className={`size-4 ${ready ? "" : "animate-spin [animation-duration:2.4s]"}`}
+                    aria-hidden="true"
+                  />
+                  {ready ? "Wake up & retry" : `Waking up in ${cooldown}s`}
+                </motion.button>
+
+                {!ready ? (
+                  <div
+                    className="h-1 overflow-hidden rounded-full bg-white/15"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full bg-indigo-300 transition-[width] duration-1000 ease-linear"
+                      style={{ width: `${progress * 100}%` }}
+                    />
+                  </div>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>

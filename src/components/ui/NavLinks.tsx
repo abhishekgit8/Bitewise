@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Dumbbell,
   Droplets,
@@ -12,22 +13,30 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+type Accent = "brand" | "nutrition" | "workouts" | "interactions" | "scanner" | "trackers";
+
 type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  accent: Accent;
 };
 
 const tabs: NavItem[] = [
-  { href: "/nutrition", label: "Nutrition", icon: Salad },
-  { href: "/workouts", label: "Workouts", icon: Dumbbell },
-  { href: "/interactions", label: "Food check", icon: ShieldCheck },
-  { href: "/scanner", label: "Scanner", icon: ScanBarcode },
-  { href: "/trackers", label: "Trackers", icon: Droplets },
+  { href: "/nutrition", label: "Nutrition", icon: Salad, accent: "nutrition" },
+  { href: "/workouts", label: "Workouts", icon: Dumbbell, accent: "workouts" },
+  {
+    href: "/interactions",
+    label: "Food check",
+    icon: ShieldCheck,
+    accent: "interactions",
+  },
+  { href: "/scanner", label: "Scanner", icon: ScanBarcode, accent: "scanner" },
+  { href: "/trackers", label: "Trackers", icon: Droplets, accent: "trackers" },
 ];
 
 const sidebarItems: NavItem[] = [
-  { href: "/", label: "Home", icon: Home },
+  { href: "/", label: "Today", icon: Home, accent: "brand" },
   ...tabs,
 ];
 
@@ -41,22 +50,42 @@ export function SidebarNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Primary" className="mt-4">
+    <nav aria-label="Primary" className="mt-6">
+      <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+        Your space
+      </p>
       <ul className="space-y-1">
-        {sidebarItems.map(({ href, label, icon: Icon }) => {
+        {sidebarItems.map(({ href, label, icon: Icon, accent }) => {
           const active = isActive(pathname, href);
           return (
             <li key={href}>
               <Link
                 href={href}
+                data-accent={accent}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
+                className={`group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-semibold transition motion-safe:active:scale-[0.98] ${
                   active
-                    ? "bg-brand-50 text-brand-700"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                    ? "accent-pill shadow-soft"
+                    : "text-ink-soft hover:bg-surface-muted hover:text-ink"
                 }`}
               >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span
+                  className={`grid size-8 shrink-0 place-items-center rounded-xl transition ${
+                    active
+                      ? "bg-surface/80 shadow-sm"
+                      : "bg-surface-muted group-hover:bg-surface"
+                  }`}
+                >
+                  <Icon
+                    className={`size-4 ${
+                      active
+                        ? "text-[var(--accent)]"
+                        : "text-ink-muted group-hover:text-ink-soft"
+                    }`}
+                    strokeWidth={active ? 2.4 : 2}
+                    aria-hidden="true"
+                  />
+                </span>
                 {label}
               </Link>
             </li>
@@ -69,29 +98,48 @@ export function SidebarNav() {
 
 export function BottomNav() {
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
 
   return (
     <nav
       aria-label="Primary"
-      className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] lg:hidden"
     >
-      <ul className="grid grid-cols-5">
-        {tabs.map(({ href, label, icon: Icon }) => {
+      <ul className="glass mx-auto grid max-w-md grid-cols-5 gap-0.5 rounded-[1.6rem] border border-line/80 p-1.5 shadow-lift">
+        {tabs.map(({ href, label, icon: Icon, accent }) => {
           const active = isActive(pathname, href);
           return (
-            <li key={href}>
+            <li key={href} className="relative">
               <Link
                 href={href}
+                data-accent={accent}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 px-1 py-2 text-[11px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-                  active ? "text-brand-700" : "text-zinc-500 hover:text-zinc-900"
+                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[1.1rem] px-0.5 py-1 text-[10px] font-semibold leading-none transition ${
+                  active
+                    ? "text-[var(--accent-ink)]"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
+                {active ? (
+                  <motion.span
+                    layoutId="bottom-nav-pill"
+                    aria-hidden="true"
+                    className="accent-pill absolute inset-0 rounded-[1.1rem]"
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 420, damping: 34 }
+                    }
+                  />
+                ) : null}
                 <Icon
-                  className={`size-5 ${active ? "stroke-[2.4]" : ""}`}
+                  className={`relative size-[22px] ${
+                    active ? "text-[var(--accent)]" : ""
+                  }`}
+                  strokeWidth={active ? 2.4 : 2}
                   aria-hidden="true"
                 />
-                <span className="truncate">{label}</span>
+                <span className="relative whitespace-nowrap">{label}</span>
               </Link>
             </li>
           );

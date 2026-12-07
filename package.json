@@ -11,6 +11,10 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "benchmark:models": "tsx scripts/benchmark-models.ts",
+    "list:models": "tsx scripts/list-models.ts",
+    "verify:chains": "tsx scripts/verify-chains.ts",
+    "test:redis": "tsx scripts/test-redis-resilience.ts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -45,6 +49,7 @@
     "eslint-config-next": "16.5.0",
     "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   },
   "allowScripts": {

@@ -1,46 +1,284 @@
 @import "tailwindcss";
 
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   BiteWise design tokens
+   One place for every colour, radius and shadow. Components use semantic
+   utilities (bg-surface, text-ink, border-line, status-*) so light and dark
+   stay in sync. Status hues are reserved for status only.
+   ========================================================================== */
+
+:root,
+.light {
+  color-scheme: light;
+
+  /* Ambient page wash */
+  --app-bg: #fdf7f1;
+  --app-glow-1: #ffe0c7;
+  --app-glow-2: #e6d8ff;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-soft: #fff9f4;
+  --surface-muted: #fdf0e4;
+  --line: #f1e2d7;
+  --line-strong: #e2ccbc;
+
+  /* Text */
+  --ink: #241a2e;
+  --ink-soft: #56445f;
+  --ink-muted: #7b6a86;
+
+  /* Brand gradient: warm violet -> fuchsia -> orange */
+  --brand-1: #7c3aed;
+  --brand-2: #db2777;
+  --brand-3: #f97316;
+  --focus: #7c3aed;
+
+  /* Status (never decorative) */
+  --safe: #10b981;
+  --caution: #f59e0b;
+  --danger: #f43f5e;
+  --safe-soft: #e9fbf1;
+  --safe-line: #a7f3d0;
+  --safe-ink: #036b4f;
+  --caution-soft: #fff8e6;
+  --caution-line: #fde68a;
+  --caution-ink: #92400e;
+  --danger-soft: #fff1f3;
+  --danger-line: #fecdd3;
+  --danger-ink: #b4123d;
+
+  /* Section accents: one per tab */
+  --nutrition: #ea580c;
+  --nutrition-2: #f59e0b;
+  --nutrition-soft: #fff1e6;
+  --nutrition-ink: #9a3412;
+  --workouts: #e11d48;
+  --workouts-2: #ec4899;
+  --workouts-soft: #fff1f5;
+  --workouts-ink: #9f1239;
+  --interactions: #7c3aed;
+  --interactions-2: #6366f1;
+  --interactions-soft: #f4f0ff;
+  --interactions-ink: #5b21b6;
+  --scanner: #0d9488;
+  --scanner-2: #14b8a6;
+  --scanner-soft: #e9fbf7;
+  --scanner-ink: #115e59;
+  --trackers: #0284c7;
+  --trackers-2: #06b6d4;
+  --trackers-soft: #eaf7fe;
+  --trackers-ink: #075985;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --app-bg: #0f0a1f;
+  --app-glow-1: #2a1046;
+  --app-glow-2: #141c4a;
+
+  --surface: #191132;
+  --surface-soft: #1e1639;
+  --surface-muted: #251a45;
+  --line: #332659;
+  --line-strong: #4a3775;
+
+  --ink: #f8f4ff;
+  --ink-soft: #cfc4e8;
+  --ink-muted: #a89bc9;
+
+  --focus: #c4b5fd;
+
+  --safe: #34d399;
+  --caution: #fbbf24;
+  --danger: #fb7185;
+  --safe-soft: #06281f;
+  --safe-line: #0f5140;
+  --safe-ink: #6ee7b7;
+  --caution-soft: #2b1f05;
+  --caution-line: #6b4708;
+  --caution-ink: #fcd34d;
+  --danger-soft: #2c0a16;
+  --danger-line: #6b1229;
+  --danger-ink: #fda4af;
+
+  --nutrition: #fb923c;
+  --nutrition-2: #fbbf24;
+  --nutrition-soft: #2b1608;
+  --nutrition-ink: #fdba74;
+  --workouts: #fb7185;
+  --workouts-2: #f472b6;
+  --workouts-soft: #2c0a17;
+  --workouts-ink: #fda4af;
+  --interactions: #a78bfa;
+  --interactions-2: #818cf8;
+  --interactions-soft: #1d1440;
+  --interactions-ink: #c4b5fd;
+  --scanner: #2dd4bf;
+  --scanner-2: #5eead4;
+  --scanner-soft: #04231f;
+  --scanner-ink: #5eead4;
+  --trackers: #38bdf8;
+  --trackers-2: #22d3ee;
+  --trackers-soft: #04202e;
+  --trackers-ink: #7dd3fc;
+}
+
+/* Each screen opts into its accent with data-accent="...". */
+[data-accent="nutrition"] {
+  --accent: var(--nutrition);
+  --accent-2: var(--nutrition-2);
+  --accent-soft: var(--nutrition-soft);
+  --accent-ink: var(--nutrition-ink);
+  --accent-strong: #c2410c;
+}
+[data-accent="workouts"] {
+  --accent: var(--workouts);
+  --accent-2: var(--workouts-2);
+  --accent-soft: var(--workouts-soft);
+  --accent-ink: var(--workouts-ink);
+  --accent-strong: #be123c;
+}
+[data-accent="interactions"] {
+  --accent: var(--interactions);
+  --accent-2: var(--interactions-2);
+  --accent-soft: var(--interactions-soft);
+  --accent-ink: var(--interactions-ink);
+  --accent-strong: #6d28d9;
+}
+[data-accent="scanner"] {
+  --accent: var(--scanner);
+  --accent-2: var(--scanner-2);
+  --accent-soft: var(--scanner-soft);
+  --accent-ink: var(--scanner-ink);
+  --accent-strong: #0f766e;
+}
+[data-accent="trackers"] {
+  --accent: var(--trackers);
+  --accent-2: var(--trackers-2);
+  --accent-soft: var(--trackers-soft);
+  --accent-ink: var(--trackers-ink);
+  --accent-strong: #0369a1;
+}
+/* Neutral default so components always resolve --accent. */
+:root,
+.light {
+  --accent: var(--brand-1);
+  --accent-2: var(--brand-2);
+  --accent-soft: #f4f0ff;
+  --accent-ink: #5b21b6;
+  --accent-strong: #6d28d9;
+}
+.dark {
+  --accent-soft: #1d1440;
+  --accent-ink: #c4b5fd;
+}
+
+@theme inline {
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display:
+    var(--font-nunito), ui-rounded, "Segoe UI Rounded", "Segoe UI", system-ui,
+    sans-serif;
 
-  /* BiteWise brand palette (fresh greens) */
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-200: #a7f3d0;
-  --color-brand-300: #6ee7b7;
-  --color-brand-400: #34d399;
-  --color-brand-500: #10b981;
-  --color-brand-600: #059669;
-  --color-brand-700: #047857;
-  --color-brand-800: #065f46;
-  --color-brand-900: #064e3b;
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-muted: var(--surface-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
 
-  /* "AI is Sleeping" twilight palette */
+  --color-safe-soft: var(--safe-soft);
+  --color-safe-line: var(--safe-line);
+  --color-safe-ink: var(--safe-ink);
+  --color-caution-soft: var(--caution-soft);
+  --color-caution-line: var(--caution-line);
+  --color-caution-ink: var(--caution-ink);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+  --color-danger-ink: var(--danger-ink);
+}
+
+@theme {
+  /* Violet brand scale. Decorative only — status keeps its own hues. */
+  --color-brand-50: #f5f3ff;
+  --color-brand-100: #ede9fe;
+  --color-brand-200: #ddd6fe;
+  --color-brand-300: #c4b5fd;
+  --color-brand-400: #a78bfa;
+  --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c3aed;
+  --color-brand-700: #6d28d9;
+  --color-brand-800: #5b21b6;
+  --color-brand-900: #4c1d95;
+
+  /* Twilight surfaces for the AI sleeping card. */
   --color-twilight-700: #312e81;
   --color-twilight-800: #1e1b4b;
   --color-twilight-900: #171334;
+
+  --radius-card: 1.75rem;
+  --radius-tile: 1.25rem;
+
+  --shadow-soft:
+    0 1px 2px rgb(36 26 46 / 0.05), 0 16px 40px -22px rgb(36 26 46 / 0.28);
+  --shadow-lift:
+    0 2px 6px rgb(36 26 46 / 0.06), 0 28px 56px -28px rgb(36 26 46 / 0.36);
+  --shadow-glow: 0 18px 44px -18px rgb(124 58 237 / 0.45);
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-zinc-50 text-zinc-900 antialiased;
+    min-height: 100dvh;
+    background-color: var(--app-bg);
+    background-image:
+      radial-gradient(
+        55rem 38rem at 8% -12%,
+        var(--app-glow-1) 0%,
+        transparent 62%
+      ),
+      radial-gradient(
+        48rem 34rem at 102% -4%,
+        var(--app-glow-2) 0%,
+        transparent 58%
+      );
+    background-attachment: fixed;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  /* One consistent keyboard focus ring for every interactive element. Tailwind
-     utilities (e.g. `focus:outline-none` + ring on inputs) still win. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: var(--brand-2);
+    color: #fff;
+  }
+
+  /* One consistent keyboard focus ring everywhere. */
   :focus-visible {
-    outline: 2px solid var(--color-brand-600);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
-  /* Respect users who ask for less motion. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -53,6 +291,92 @@
   }
 }
 
+@layer components {
+  /* Frosted navigation chrome. */
+  .glass {
+    background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  }
+
+  /* Status chips and panels — the only place status hues appear. */
+  .status-safe {
+    background-color: var(--safe-soft);
+    border-color: var(--safe-line);
+    color: var(--safe-ink);
+  }
+  .status-caution {
+    background-color: var(--caution-soft);
+    border-color: var(--caution-line);
+    color: var(--caution-ink);
+  }
+  .status-danger {
+    background-color: var(--danger-soft);
+    border-color: var(--danger-line);
+    color: var(--danger-ink);
+  }
+
+  .accent-pill {
+    background-color: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .accent-strip {
+    background-image: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
+
+  .accent-text {
+    color: var(--accent-ink);
+  }
+
+  .brand-text {
+    background-image: linear-gradient(
+      100deg,
+      var(--brand-1),
+      var(--brand-2) 55%,
+      var(--brand-3)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .brand-surface {
+    background-image: linear-gradient(
+      135deg,
+      var(--brand-1),
+      var(--brand-2) 55%,
+      var(--brand-3)
+    );
+  }
+
+  /* Soft gradient hairline used on hero cards. */
+  .hero-edge {
+    position: relative;
+    isolation: isolate;
+  }
+  .hero-edge::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--accent) 55%, transparent),
+      transparent 45%,
+      color-mix(in oklab, var(--accent-2) 45%, transparent)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
 /* iOS safe-area helpers for the installed PWA. */
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
@@ -60,4 +384,122 @@
 
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Room above the floating mobile tab bar. */
+@utility pb-nav {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+@utility mt-safe {
+  margin-top: env(safe-area-inset-top);
+}
+
+/* Ambient decoration used by the sleeping card and empty states. */
+@keyframes bw-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes bw-drift {
+  0% {
+    transform: translateX(-6%);
+  }
+  100% {
+    transform: translateX(6%);
+  }
+}
+
+@keyframes bw-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes bw-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes bw-pop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bw-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.14) rotate(2deg);
+    opacity: 0.88;
+  }
+}
+
+@utility animate-flicker {
+  animation: bw-flicker 1.9s ease-in-out infinite;
+}
+
+@utility animate-float {
+  animation: bw-float 5s ease-in-out infinite;
+}
+
+@utility animate-drift {
+  animation: bw-drift 18s ease-in-out infinite alternate;
+}
+
+@utility animate-twinkle {
+  animation: bw-twinkle 3.2s ease-in-out infinite;
+}
+
+@utility animate-pop {
+  animation: bw-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Skeleton shimmer. */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-muted);
+}
+
+@utility skeleton-sheen {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--surface) 70%, transparent),
+    transparent
+  );
+  animation: bw-shimmer 1.6s infinite;
 }

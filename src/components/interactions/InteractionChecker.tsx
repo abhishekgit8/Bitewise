@@ -1,16 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
-  AlertTriangle,
   Camera,
-  CheckCircle2,
   ImageOff,
   Loader2,
+  ShieldCheck,
+  Sparkles,
   Type,
 } from "lucide-react";
 import { AiSleepingState } from "@/components/ai/AiSleepingState";
 import type { AiSleepingReason } from "@/components/ai/AiSleepingState";
+import { Button } from "@/components/ui/Button";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { RiskBadge } from "@/components/ui/RiskBadge";
 import {
   MAX_IMAGE_DATA_URL_LENGTH,
   type InteractionRequest,
@@ -20,31 +24,16 @@ import {
 
 type CheckResult = Extract<InteractionResponse, { status: "ok" }>;
 
-const RISK_STYLES: Record<
-  InteractionResult["riskLevel"],
-  { badge: string; label: string; icon: typeof CheckCircle2 }
-> = {
-  SAFE: {
-    badge: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-    label: "Looks safe",
-    icon: CheckCircle2,
-  },
-  CAUTION: {
-    badge: "bg-amber-50 text-amber-800 ring-amber-600/20",
-    label: "Use caution",
-    icon: AlertTriangle,
-  },
-  AVOID: {
-    badge: "bg-rose-50 text-rose-700 ring-rose-600/20",
-    label: "Best avoided",
-    icon: AlertTriangle,
-  },
+const RISK_PANEL: Record<InteractionResult["riskLevel"], string> = {
+  SAFE: "status-safe",
+  CAUTION: "status-caution",
+  AVOID: "status-danger",
 };
 
-const SEVERITY_STYLES: Record<string, string> = {
-  LOW: "bg-zinc-100 text-zinc-600",
-  MEDIUM: "bg-amber-100 text-amber-800",
-  HIGH: "bg-rose-100 text-rose-700",
+const SEVERITY_CHIP: Record<string, string> = {
+  LOW: "border-line bg-surface-muted text-ink-soft",
+  MEDIUM: "status-caution",
+  HIGH: "status-danger",
 };
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -96,6 +85,7 @@ export function InteractionChecker({
 }: {
   profileIncomplete: boolean;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const [mode, setMode] = useState<"text" | "photo">("text");
   const [food, setFood] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
@@ -126,7 +116,9 @@ export function InteractionChecker({
       setBusy(true);
       setImageDataUrl(await compressImage(file));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not read that image.");
+      setError(
+        cause instanceof Error ? cause.message : "Could not read that image.",
+      );
     } finally {
       setBusy(false);
     }
@@ -194,61 +186,72 @@ export function InteractionChecker({
     if (lastPayload.current) void runCheck(lastPayload.current);
   }
 
-  const risk = result ? RISK_STYLES[result.data.riskLevel] : null;
-  const RiskIcon = risk?.icon;
-
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <h2 className="font-semibold text-zinc-900">Check a food</h2>
-      <p className="mt-1 text-sm leading-6 text-zinc-600">
-        Type a dish or snap a photo. BiteWise compares it against the
-        medications and allergies in your safety profile.
+    <Card accent="interactions" hero>
+      <CardTitle
+        icon={
+          <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+            <ShieldCheck
+              className="size-4 text-[var(--accent)]"
+              aria-hidden="true"
+            />
+          </span>
+        }
+      >
+        Check a food
+      </CardTitle>
+      <p className="mt-1 text-sm leading-6 text-ink-soft">
+        Type a dish or snap a photo. BiteWise compares it against the medications
+        and allergies in your safety profile.
       </p>
 
-      <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+      <p className="mt-3 flex items-start gap-2 rounded-2xl border border-line bg-surface-soft px-4 py-3 text-xs leading-5 text-ink-muted">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         AI-assisted informational guidance, not medical advice. Consult your
         doctor or pharmacist before changing medication or diet.
       </p>
 
       {profileIncomplete ? (
-        <p className="mt-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+        <p className="mt-3 rounded-2xl border border-line bg-[var(--accent-soft)] px-4 py-3 text-sm leading-6 text-[var(--accent-ink)]">
           Your safety profile is empty, so this check is generic. Add your
           medications and allergies above for a result tailored to you.
         </p>
       ) : null}
 
-      <div className="mt-4 flex gap-2" role="group" aria-label="Input mode">
-        <button
-          type="button"
-          aria-pressed={mode === "text"}
-          onClick={() => setMode("text")}
-          className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-semibold transition ${
-            mode === "text"
-              ? "bg-zinc-900 text-white"
-              : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
-        >
-          <Type className="size-4" aria-hidden="true" />
-          Type it
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === "photo"}
-          onClick={() => setMode("photo")}
-          className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-semibold transition ${
-            mode === "photo"
-              ? "bg-zinc-900 text-white"
-              : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
-        >
-          <Camera className="size-4" aria-hidden="true" />
-          Photo
-        </button>
+      <div
+        className="mt-4 inline-flex gap-1 rounded-2xl border border-line bg-surface-muted p-1"
+        role="group"
+        aria-label="Input mode"
+      >
+        {(
+          [
+            ["text", "Type it", Type],
+            ["photo", "Photo", Camera],
+          ] as const
+        ).map(([value, label, Icon]) => {
+          const active = mode === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setMode(value)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition active:scale-95 ${
+                active
+                  ? "bg-surface text-ink shadow-soft"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       <form onSubmit={onSubmit} className="mt-4 space-y-3">
         {mode === "text" ? (
-          <label className="block text-xs font-medium text-zinc-600">
+          <label className="block text-xs font-semibold text-ink-soft">
             Food or dish
             <input
               type="text"
@@ -256,7 +259,7 @@ export function InteractionChecker({
               onChange={(event) => setFood(event.target.value)}
               maxLength={300}
               placeholder="e.g. Grapefruit salad"
-              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
             />
           </label>
         ) : (
@@ -269,47 +272,46 @@ export function InteractionChecker({
               className="sr-only"
               onChange={(event) => void onPickFile(event.target.files?.[0])}
             />
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => fileInput.current?.click()}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
             >
               <Camera className="size-4" aria-hidden="true" />
               {imageDataUrl ? "Retake photo" : "Take or choose a photo"}
-            </button>
+            </Button>
 
             {imageDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- user photo from a data URL, not a remote asset
               <img
                 src={imageDataUrl}
                 alt="Selected food"
-                className="mt-3 max-h-64 w-full rounded-xl object-cover"
+                className="mt-3 max-h-64 w-full rounded-2xl border border-line object-cover"
               />
             ) : (
-              <p className="mt-3 flex items-center gap-2 rounded-xl bg-zinc-50 px-4 py-6 text-sm text-zinc-500">
+              <p className="mt-3 flex items-center gap-2 rounded-2xl border border-dashed border-line-strong bg-surface-soft px-4 py-6 text-sm text-ink-muted">
                 <ImageOff className="size-4" aria-hidden="true" />
-                No photo yet. Photos are compressed on your device before upload.
+                No photo yet. Photos are compressed on your device before
+                upload.
               </p>
             )}
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Button type="submit" variant="accent" disabled={busy}>
           {busy ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : null}
+          ) : (
+            <Sparkles className="size-4" aria-hidden="true" />
+          )}
           {busy ? "Checking…" : "Check this food"}
-        </button>
+        </Button>
       </form>
 
       {error ? (
         <p
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger animate-pop mt-4 rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {error}
         </p>
@@ -321,36 +323,31 @@ export function InteractionChecker({
         </div>
       ) : null}
 
-      {result && risk && RiskIcon ? (
+      {result ? (
         <div className="mt-5 space-y-4" aria-live="polite">
-          <div className="rounded-2xl border border-zinc-200 p-4">
+          <div
+            className={`rounded-2xl border p-4 ${RISK_PANEL[result.data.riskLevel]}`}
+          >
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${risk.badge}`}
-              >
-                <RiskIcon className="size-3.5" aria-hidden="true" />
-                {risk.label} · {result.data.riskLevel}
-              </span>
+              <RiskBadge level={result.data.riskLevel} />
               {result.cached ? (
-                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                <span className="rounded-full border border-line bg-surface/60 px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
                   Cached
                 </span>
               ) : null}
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs font-semibold opacity-90">
                 {result.foodName}
               </span>
             </div>
 
-            <p className="mt-3 text-sm leading-6 text-zinc-700">
-              {result.data.summary}
-            </p>
+            <p className="mt-3 text-sm leading-6">{result.data.summary}</p>
 
             {result.ingredients.length > 0 ? (
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {result.ingredients.map((ingredient) => (
                   <li
                     key={ingredient}
-                    className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] text-zinc-600"
+                    className="rounded-full border border-current/20 bg-surface/50 px-2.5 py-0.5 text-[11px] font-medium"
                   >
                     {ingredient}
                   </li>
@@ -359,53 +356,70 @@ export function InteractionChecker({
             ) : null}
           </div>
 
+          {result.aiUnavailable ? (
+            <p className="rounded-2xl border border-line bg-surface-soft px-4 py-3 text-xs leading-5 text-ink-muted">
+              The AI explanation is unavailable right now. This result uses
+              rule-based allergy and interaction checks only.
+            </p>
+          ) : null}
+
           {result.data.interactions.length > 0 ? (
             <ul className="space-y-2">
               {result.data.interactions.map((interaction, index) => (
-                <li
+                <motion.li
                   key={`${interaction.trigger}-${index}`}
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 p-3"
+                  initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.28,
+                    delay: Math.min(index * 0.06, 0.4),
+                  }}
+                  className="rounded-2xl border border-line bg-surface-soft p-3.5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-zinc-900">
+                    <span className="text-sm font-bold text-ink">
                       {interaction.trigger}
                     </span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-ink-muted">
                       vs {interaction.medicationOrAllergy}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        SEVERITY_STYLES[interaction.severity] ??
-                        SEVERITY_STYLES.LOW
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        SEVERITY_CHIP[interaction.severity] ??
+                        SEVERITY_CHIP.LOW
                       }`}
                     >
                       {interaction.severity}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm leading-6 text-zinc-600">
+                  <p className="mt-1 text-sm leading-6 text-ink-soft">
                     {interaction.reason}
                   </p>
                   {interaction.timingTip ? (
-                    <p className="mt-1 text-xs font-medium text-brand-700">
-                      Tip: {interaction.timingTip}
+                    <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent-ink)]">
+                      <Sparkles
+                        className="mt-0.5 size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      {interaction.timingTip}
                     </p>
                   ) : null}
-                </li>
+                </motion.li>
               ))}
             </ul>
           ) : (
-            <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <p className="status-safe rounded-2xl border px-4 py-3 text-sm leading-6">
               No specific conflicts were identified for this profile. Stay
               cautious with portion size and preparation.
             </p>
           )}
 
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-xs leading-5 text-ink-muted">
             AI-assisted informational guidance, not medical advice. Consult your
             doctor or pharmacist.
           </p>
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }

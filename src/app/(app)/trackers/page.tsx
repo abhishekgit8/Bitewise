@@ -14,6 +14,7 @@ export default async function TrackersPage() {
     <div className="mx-auto w-full max-w-3xl py-8">
       <PageHeader
         emoji="💧"
+        accent="trackers"
         title="Trackers"
         description="Hydration, sleep and energy, and a weight trend over time."
       />

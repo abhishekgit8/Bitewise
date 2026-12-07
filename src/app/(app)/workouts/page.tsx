@@ -14,6 +14,7 @@ export default async function WorkoutsPage() {
     <div className="mx-auto w-full max-w-3xl py-8">
       <PageHeader
         emoji="💪"
+        accent="workouts"
         title="Workouts"
         description="A fast bodyweight logger with personal records and a 30-day volume trend."
       />

@@ -2,14 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Flame, Plus, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2, UtensilsCrossed } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Ring } from "@/components/ui/Ring";
+import { StreakFlame } from "@/components/ui/StreakFlame";
+import { useToast } from "@/components/ui/Toast";
 import { friendlyError, postJson, putJson } from "@/lib/client";
 import type { NutritionAction } from "@/lib/schemas";
 import type { NutritionSnapshot } from "@/lib/queries";
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200";
+  "mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25";
 
 function MacroFields() {
   return (
@@ -22,7 +27,10 @@ function MacroFields() {
           ["fat", "Fat (g)", "0.1"],
         ] as const
       ).map(([name, label, step]) => (
-        <label key={name} className="text-xs font-medium text-zinc-600">
+        <label
+          key={name}
+          className="text-xs font-semibold text-ink-soft"
+        >
           {label}
           <input
             name={name}
@@ -45,17 +53,16 @@ function numberFrom(form: FormData, key: string): number {
 
 export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   async function send(action: NutritionAction, message: string) {
     setBusy(action.action);
     setError(null);
-    setNotice(null);
     try {
       await postJson("/api/nutrition", action);
-      setNotice(message);
+      toast.show(message);
       router.refresh();
     } catch (cause) {
       setError(friendlyError(cause, "Something went wrong"));
@@ -98,7 +105,6 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
     const data = new FormData(event.currentTarget);
     setBusy("goals");
     setError(null);
-    setNotice(null);
     try {
       await putJson("/api/profile", {
         goals: {
@@ -109,7 +115,7 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
           hydrationGoalMl: Math.round(numberFrom(data, "hydrationGoalMl")),
         },
       });
-      setNotice("Daily goals updated.");
+      toast.show("Daily goals updated.");
       router.refresh();
     } catch (cause) {
       setError(friendlyError(cause, "Something went wrong"));
@@ -128,62 +134,66 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5" data-accent="nutrition">
       {error ? (
         <p
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger animate-pop rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {error}
         </p>
       ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800"
-        >
-          {notice}
-        </p>
-      ) : null}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold text-zinc-900">Today&apos;s macros</h2>
-          <span className="text-xs text-zinc-500">{snapshot.date}</span>
+      <Card accent="nutrition" hero className="overflow-hidden">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Sparkles
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+            Today&apos;s macros
+          </h2>
+          <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+            {snapshot.date}
+          </span>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+
+        <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Ring
             label="Calories"
             value={snapshot.totals.calories}
             goal={snapshot.goals.calorieGoal}
             unit="kcal"
-            color="#f59e0b"
+            color="var(--nutrition)"
+            celebrate
           />
           <Ring
             label="Protein"
             value={snapshot.totals.protein}
             goal={snapshot.goals.proteinGoal}
             unit="g"
-            color="#059669"
+            color="var(--safe)"
           />
           <Ring
             label="Carbs"
             value={snapshot.totals.carbs}
             goal={snapshot.goals.carbsGoal}
             unit="g"
-            color="#2563eb"
+            color="var(--trackers)"
           />
           <Ring
             label="Fat"
             value={snapshot.totals.fat}
             goal={snapshot.goals.fatGoal}
             unit="g"
-            color="#db2777"
+            color="var(--workouts)"
           />
         </div>
 
-        <details className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-          <summary className="cursor-pointer text-sm font-medium text-zinc-700">
+        <details className="mt-5 rounded-2xl border border-line bg-surface-soft p-4">
+          <summary className="cursor-pointer rounded-lg text-sm font-semibold text-ink-soft transition hover:text-ink">
             Edit daily goals
           </summary>
           <form onSubmit={saveGoals} className="mt-4 space-y-4">
@@ -199,7 +209,7 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
               ).map(([name, label]) => (
                 <label
                   key={name}
-                  className="text-xs font-medium text-zinc-600"
+                  className="text-xs font-semibold text-ink-soft"
                 >
                   {label}
                   <input
@@ -213,24 +223,31 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
                 </label>
               ))}
             </div>
-            <button
-              type="submit"
-              disabled={busy === "goals"}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <Button type="submit" variant="accent" disabled={busy === "goals"}>
               {busy === "goals" ? "Saving…" : "Save goals"}
-            </button>
+            </Button>
           </form>
         </details>
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">Log a meal</h2>
-        <p className="mt-1 text-xs text-zinc-500">
+      <Card accent="nutrition">
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <Plus
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+        >
+          Log a meal
+        </CardTitle>
+        <p className="mt-1 text-xs text-ink-muted">
           Log it for today, or save it as a one-tap template.
         </p>
         <form onSubmit={onMealSubmit} className="mt-4 space-y-3">
-          <label className="block text-xs font-medium text-zinc-600">
+          <label className="block text-xs font-semibold text-ink-soft">
             Meal name
             <input
               name="name"
@@ -243,50 +260,56 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
           </label>
           <MacroFields />
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
               type="submit"
               value="log"
+              variant="accent"
               disabled={busy !== null}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Plus className="size-4" aria-hidden="true" />
               {busy === "log_meal" ? "Logging…" : "Log meal"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               value="template"
+              variant="secondary"
               disabled={busy !== null}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy === "create_template" ? "Saving…" : "Save as template"}
-            </button>
+            </Button>
           </div>
         </form>
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">
-          Today&apos;s meals{" "}
-          <span className="text-sm font-normal text-zinc-500">
-            ({snapshot.logs.length})
-          </span>
-        </h2>
+      <Card accent="nutrition">
+        <CardTitle
+          action={
+            <span className="text-xs font-semibold text-ink-muted">
+              {snapshot.logs.length} today
+            </span>
+          }
+        >
+          Today&apos;s meals
+        </CardTitle>
         {snapshot.logs.length === 0 ? (
-          <p className="mt-3 rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500">
-            Nothing logged yet today. Add your first meal above.
-          </p>
+          <EmptyState
+            emoji="🍽️"
+            title="Nothing logged yet today"
+            description="Add your first meal above and the macro rings will start filling up."
+            className="mt-3"
+          />
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-line">
             {snapshot.logs.map((log) => (
               <li
                 key={log.id}
-                className="flex items-center justify-between gap-3 py-2.5"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-zinc-900">
+                  <p className="truncate text-sm font-semibold text-ink">
                     {log.name}
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-ink-muted">
                     {Math.round(log.calories)} kcal · P{" "}
                     {Math.round(log.protein)} · C {Math.round(log.carbs)} · F{" "}
                     {Math.round(log.fat)}
@@ -303,7 +326,7 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
                       "Meal removed.",
                     )
                   }
-                  className="rounded-lg p-2 text-zinc-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+                  className="grid size-11 place-items-center rounded-xl text-ink-muted transition hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
@@ -311,35 +334,49 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">Meal templates</h2>
+      <Card accent="nutrition">
+        <CardTitle
+          icon={
+            <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+              <UtensilsCrossed
+                className="size-4 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            </span>
+          }
+        >
+          Meal templates
+        </CardTitle>
         {snapshot.templates.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            Save a meal as a template and it will show up here for one-tap
-            logging.
-          </p>
+          <EmptyState
+            emoji="📌"
+            title="No templates yet"
+            description="Save a meal as a template and it appears here for one-tap logging."
+            className="mt-3"
+          />
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-line">
             {snapshot.templates.map((template) => (
               <li
                 key={template.id}
-                className="flex items-center justify-between gap-3 py-2.5"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-zinc-900">
+                  <p className="truncate text-sm font-semibold text-ink">
                     {template.name}
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-ink-muted">
                     {Math.round(template.calories)} kcal · P{" "}
                     {Math.round(template.protein)} · C{" "}
                     {Math.round(template.carbs)} · F {Math.round(template.fat)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="accent"
                     disabled={busy !== null}
                     onClick={() =>
                       send(
@@ -350,10 +387,9 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
                         `${template.name} logged.`,
                       )
                     }
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
                   >
                     Log
-                  </button>
+                  </Button>
                   <button
                     type="button"
                     aria-label={`Delete ${template.name} template`}
@@ -367,7 +403,7 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
                         "Template removed.",
                       )
                     }
-                    className="rounded-lg p-2 text-zinc-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+                    className="grid size-11 place-items-center rounded-xl text-ink-muted transition hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                   </button>
@@ -376,10 +412,10 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-zinc-900">Supplements</h2>
+      <Card accent="nutrition">
+        <CardTitle>Supplements</CardTitle>
         <form onSubmit={addSupplement} className="mt-3 flex gap-2">
           <label className="sr-only" htmlFor="supplement-name">
             Supplement name
@@ -391,30 +427,28 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
             required
             maxLength={120}
             placeholder="Vitamin D"
-            className="flex-1 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            className="min-h-11 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm transition placeholder:text-ink-muted/70 hover:border-line-strong focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25"
           />
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="rounded-xl bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-zinc-700 disabled:opacity-60"
-          >
+          <Button type="submit" variant="accent" disabled={busy !== null}>
             Add
-          </button>
+          </Button>
         </form>
 
         {snapshot.supplements.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            Add the supplements you take and check them off daily. Streaks build
-            automatically.
-          </p>
+          <EmptyState
+            emoji="💊"
+            title="No supplements yet"
+            description="Add the ones you take and check them off daily — streaks build automatically."
+            className="mt-3"
+          />
         ) : (
-          <ul className="mt-3 divide-y divide-zinc-100">
+          <ul className="mt-3 divide-y divide-line">
             {snapshot.supplements.map((supplement) => (
               <li
                 key={supplement.id}
-                className="flex items-center justify-between gap-3 py-2.5"
+                className="flex items-center justify-between gap-3 py-3"
               >
-                <label className="flex min-w-0 flex-1 items-center gap-3 text-sm">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm">
                   <input
                     type="checkbox"
                     checked={supplement.takenToday}
@@ -431,16 +465,19 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
                           : `${supplement.name} un-checked.`,
                       )
                     }
-                    className="size-4 rounded border-zinc-300 text-brand-600 focus:ring-brand-500"
+                    className="size-5 rounded-md border-line text-[var(--accent)] accent-[var(--accent)]"
                   />
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-zinc-900">
-                      {supplement.name}
+                    <span className="flex items-center gap-2">
+                      <span className="truncate font-semibold text-ink">
+                        {supplement.name}
+                      </span>
+                      <StreakFlame days={supplement.streak} />
                     </span>
-                    <span className="flex items-center gap-1 text-xs text-zinc-500">
-                      <Flame className="size-3" aria-hidden="true" />
-                      {supplement.streak} day
-                      {supplement.streak === 1 ? "" : "s"} streak
+                    <span className="mt-0.5 block text-xs text-ink-muted">
+                      {supplement.takenToday
+                        ? "Done for today ✨"
+                        : "Tap to check off"}
                     </span>
                   </span>
                 </label>
@@ -454,7 +491,7 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
                       `${supplement.name} removed.`,
                     )
                   }
-                  className="rounded-lg p-2 text-zinc-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+                  className="grid size-11 place-items-center rounded-xl text-ink-muted transition hover:bg-danger-soft hover:text-danger-ink disabled:opacity-50"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
@@ -462,7 +499,7 @@ export function NutritionClient({ snapshot }: { snapshot: NutritionSnapshot }) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

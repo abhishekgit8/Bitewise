@@ -4,31 +4,31 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { TagInput } from "@/components/profile/TagInput";
+import { Button } from "@/components/ui/Button";
+import { Card, CardTitle } from "@/components/ui/Card";
+import { useToast } from "@/components/ui/Toast";
 import { putJson } from "@/lib/client";
 import type { ProfileSnapshot } from "@/lib/queries";
 
 export function ProfileEditor({ profile }: { profile: ProfileSnapshot }) {
   const router = useRouter();
+  const toast = useToast();
   const [medications, setMedications] = useState(profile.medications);
   const [allergies, setAllergies] = useState(profile.allergies);
   const [sensitivities, setSensitivities] = useState(profile.sensitivities);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   async function save() {
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       await putJson("/api/profile", {
         medications,
         allergies,
         sensitivities,
       });
-      setNotice(
-        "Safety profile saved. Your checks now use the updated medications and allergies.",
-      );
+      toast.show("Safety profile saved. Your checks just got sharper.");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong");
@@ -38,30 +38,35 @@ export function ProfileEditor({ profile }: { profile: ProfileSnapshot }) {
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <h2 className="flex items-center gap-2 font-semibold text-zinc-900">
-        <ShieldCheck className="size-4 text-brand-600" aria-hidden="true" />
+    <Card accent="interactions" hero>
+      <CardTitle
+        icon={
+          <span className="grid size-8 place-items-center rounded-xl bg-[var(--accent-soft)]">
+            <ShieldCheck
+              className="size-4 text-[var(--accent)]"
+              aria-hidden="true"
+            />
+          </span>
+        }
+        action={
+          <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+            Private to you
+          </span>
+        }
+      >
         Safety profile
-      </h2>
-      <p className="mt-1 text-sm text-zinc-600">
-        Food checks compare what you eat against these entries. Everything is
+      </CardTitle>
+      <p className="mt-1 text-sm leading-6 text-ink-soft">
+        Food checks compare what you eat against these entries. Everything stays
         private to your account.
       </p>
 
       {error ? (
         <p
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="status-danger animate-pop mt-4 rounded-2xl border px-4 py-3 text-sm font-medium"
         >
           {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800"
-        >
-          {notice}
         </p>
       ) : null}
 
@@ -92,19 +97,21 @@ export function ProfileEditor({ profile }: { profile: ProfileSnapshot }) {
         />
       </div>
 
-      <button
+      <Button
         type="button"
+        variant="accent"
         onClick={save}
         disabled={busy}
-        className="mt-5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-5"
       >
         {busy ? "Saving…" : "Save safety profile"}
-      </button>
+      </Button>
 
-      <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
-        AI-assisted informational guidance, not medical advice. Always consult
-        your doctor or pharmacist before changing medication or diet.
+      <p className="mt-4 flex items-start gap-2 rounded-2xl border border-line bg-surface-soft px-4 py-3 text-xs leading-5 text-ink-muted">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        AI-assisted informational guidance, not medical advice. Talk to your
+        doctor or pharmacist before changing medication or diet.
       </p>
-    </section>
+    </Card>
   );
 }
