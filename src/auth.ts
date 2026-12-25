@@ -36,10 +36,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     session({ session, user }) {
-      if (session.user) {
-        session.user.id = user.id;
-      }
-      return session;
+      // The Prisma adapter returns the full User row, including `passwordHash`.
+      // Rebuild the client session with display fields only so DB-only secrets
+      // never reach the browser or RSC payloads.
+      return {
+        expires: session.expires,
+        user: {
+          id: user.id,
+          name: session.user?.name ?? user.name ?? null,
+          email: session.user?.email ?? user.email ?? null,
+          image: session.user?.image ?? user.image ?? null,
+        },
+      };
     },
   },
 });

@@ -13,7 +13,9 @@ export const metadata: Metadata = {
 
 const AUTH_ERRORS: Record<string, string> = {
   OAuthSignin: "We couldn't start Google sign-in. Please try again.",
+  OAuthSignInError: "We couldn't start Google sign-in. Please try again.",
   OAuthCallback: "Google sign-in didn't finish. Please try again.",
+  OAuthCallbackError: "Google sign-in didn't finish. Please try again.",
   OAuthAccountNotLinked:
     "That email is already linked to a different sign-in method. Use the method you signed up with.",
   AccessDenied: "Access was denied. If you closed the Google window, try again.",
