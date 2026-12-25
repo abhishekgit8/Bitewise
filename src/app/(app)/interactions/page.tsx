@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { ProfileEditor } from "@/components/profile/ProfileEditor";
+import { UserModeHint } from "@/components/profile/UserModeHint";
 import { InteractionChecker } from "@/components/interactions/InteractionChecker";
 import { getProfile, getRecentInteractions } from "@/lib/queries";
 
@@ -31,6 +32,8 @@ export default async function InteractionsPage() {
         title="Food check"
         description="Check a food against your medications and allergies. Results prefer caution over certainty and always include a disclaimer."
       />
+
+      <UserModeHint mode={profile.userMode} />
 
       <div className="space-y-5">
         <ProfileEditor profile={profile} />

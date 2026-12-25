@@ -20,7 +20,7 @@ export function EnergyRating({
       <legend className="text-xs font-semibold text-ink-soft">
         Energy today
       </legend>
-      <div className="mt-1 flex items-center gap-1">
+      <div className="mt-1 flex flex-wrap items-center gap-1">
         {[1, 2, 3, 4, 5].map((score) => {
           const active = score <= value;
           return (
@@ -35,7 +35,7 @@ export function EnergyRating({
                 className="peer sr-only"
               />
               <span
-                className={`grid size-11 place-items-center rounded-xl border transition active:scale-95 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)] ${
+                className={`grid size-10 place-items-center rounded-xl border transition active:scale-95 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)] sm:size-11 ${
                   active
                     ? "border-[var(--trackers)] bg-[var(--trackers-soft)] text-[var(--trackers)]"
                     : "border-line bg-surface text-ink-muted hover:bg-surface-muted"
@@ -50,10 +50,10 @@ export function EnergyRating({
             </label>
           );
         })}
-        <span className="ml-1 text-xs font-semibold text-ink-soft">
-          {LABELS[value - 1]}
-        </span>
       </div>
+      <p className="mt-1 text-xs font-semibold text-ink-soft">
+        Feeling: {LABELS[value - 1]}
+      </p>
     </fieldset>
   );
 }

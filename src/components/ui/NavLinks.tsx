@@ -10,6 +10,7 @@ import {
   Salad,
   ScanBarcode,
   ShieldCheck,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ const tabs: NavItem[] = [
 const sidebarItems: NavItem[] = [
   { href: "/", label: "Today", icon: Home, accent: "brand" },
   ...tabs,
+  { href: "/profile", label: "Profile", icon: UserRound, accent: "brand" },
 ];
 
 function isActive(pathname: string, href: string): boolean {

@@ -39,18 +39,19 @@ export async function PUT(request: Request) {
 
   try {
     const current = await ensureProfile(userId);
+    const input = parsed.data;
 
     const medications =
-      parsed.data.medications !== undefined
-        ? dedupeList(parsed.data.medications)
+      input.medications !== undefined
+        ? dedupeList(input.medications)
         : current.medications;
     const allergies =
-      parsed.data.allergies !== undefined
-        ? dedupeList(parsed.data.allergies)
+      input.allergies !== undefined
+        ? dedupeList(input.allergies)
         : current.allergies;
     const sensitivities =
-      parsed.data.sensitivities !== undefined
-        ? dedupeList(parsed.data.sensitivities)
+      input.sensitivities !== undefined
+        ? dedupeList(input.sensitivities)
         : current.sensitivities;
     const profileHash = computeProfileHash({
       medications,
@@ -58,7 +59,14 @@ export async function PUT(request: Request) {
       sensitivities,
     });
 
-    const goals = parsed.data.goals ?? {};
+    const goals = input.goals ?? {};
+    const weightChangedTo =
+      input.weightKg !== undefined &&
+      input.weightKg !== null &&
+      input.weightKg !== current.weightKg
+        ? input.weightKg
+        : null;
+
     const profile = await prisma.healthProfile.update({
       where: { userId },
       data: {
@@ -66,6 +74,9 @@ export async function PUT(request: Request) {
         allergies,
         sensitivities,
         profileHash,
+        ...(input.userMode !== undefined ? { userMode: input.userMode } : {}),
+        ...(input.heightCm !== undefined ? { heightCm: input.heightCm } : {}),
+        ...(input.weightKg !== undefined ? { weightKg: input.weightKg } : {}),
         ...(goals.calorieGoal !== undefined
           ? { calorieGoal: goals.calorieGoal }
           : {}),
@@ -80,18 +91,32 @@ export async function PUT(request: Request) {
       },
     });
 
+    let name: string | null = null;
+    if (input.name !== undefined) {
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { name: input.name },
+        select: { name: true },
+      });
+      name = updated.name;
+    } else {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true },
+      });
+      name = user?.name ?? null;
+    }
+
+    if (weightChangedTo !== null) {
+      await prisma.weightLog.create({
+        data: { userId, weightKg: weightChangedTo },
+      });
+    }
+
     return NextResponse.json({
-      medications: profile.medications,
-      allergies: profile.allergies,
-      sensitivities: profile.sensitivities,
+      ...(await getProfile(userId)),
+      name,
       profileHash: profile.profileHash,
-      goals: {
-        calorieGoal: profile.calorieGoal,
-        proteinGoal: profile.proteinGoal,
-        carbsGoal: profile.carbsGoal,
-        fatGoal: profile.fatGoal,
-        hydrationGoalMl: profile.hydrationGoalMl,
-      },
     });
   } catch (error) {
     console.error("api/profile PUT failed", error);

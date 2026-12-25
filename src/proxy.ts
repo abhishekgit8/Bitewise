@@ -19,7 +19,15 @@ const SESSION_COOKIES = [
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (pathname === "/login" || pathname === "/~offline") {
+  // Public pages: the landing page and auth screens. `/` renders the landing
+  // page for visitors and the dashboard for signed-in users, so it must stay
+  // reachable without a cookie.
+  if (
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname === "/~offline"
+  ) {
     return NextResponse.next();
   }
 
@@ -37,9 +45,7 @@ export function proxy(request: NextRequest) {
   }
 
   const loginUrl = new URL("/login", request.nextUrl);
-  if (pathname !== "/") {
-    loginUrl.searchParams.set("next", `${pathname}${search}`);
-  }
+  loginUrl.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(loginUrl);
 }
 

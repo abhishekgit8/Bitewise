@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AiSource } from "./ai/types";
+import { USER_MODES } from "./userMode";
 
 /**
  * Shared request schemas. Imported by both the route handlers (validation) and
@@ -38,9 +39,25 @@ export const DEFAULT_GOALS: Goals = {
   hydrationGoalMl: 2500,
 };
 
+export const userModeSchema = z.enum(USER_MODES);
+
 export const profileUpdateSchema = z.object({
   // Lists are optional so the goals editor can update only goals; the route
   // merges with the stored profile and recomputes the hash over the result.
+  name: z.string().trim().min(1, "Name cannot be empty").max(80).optional(),
+  userMode: userModeSchema.optional(),
+  heightCm: z
+    .number()
+    .min(50, "Height must be at least 50 cm")
+    .max(260, "Height must be at most 260 cm")
+    .nullable()
+    .optional(),
+  weightKg: z
+    .number()
+    .min(20, "Weight must be at least 20 kg")
+    .max(400, "Weight must be at most 400 kg")
+    .nullable()
+    .optional(),
   medications: tagList.optional(),
   allergies: tagList.optional(),
   sensitivities: tagList.optional(),
@@ -48,6 +65,39 @@ export const profileUpdateSchema = z.object({
 });
 
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+
+const emailSchema = z
+  .string()
+  .trim()
+  .max(254, "Email is too long")
+  .email("Enter a valid email address")
+  .transform((value) => value.toLowerCase());
+
+const newPasswordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters")
+  .max(128, "Password is too long")
+  .refine((value) => /[A-Za-z]/.test(value), {
+    message: "Include at least one letter",
+  })
+  .refine((value) => /\d/.test(value), {
+    message: "Include at least one number",
+  });
+
+export const signUpSchema = z.object({
+  name: z.string().trim().max(80, "Name is too long").optional(),
+  email: emailSchema,
+  password: newPasswordSchema,
+});
+
+export type SignUpInput = z.infer<typeof signUpSchema>;
+
+export const signInSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Enter your password").max(128),
+});
+
+export type SignInInput = z.infer<typeof signInSchema>;
 
 const macrosSchema = z.object({
   name: z.string().trim().min(1, "Give the meal a name").max(120),

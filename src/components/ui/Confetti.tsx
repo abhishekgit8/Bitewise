@@ -3,12 +3,12 @@
 import { motion, useReducedMotion } from "framer-motion";
 
 const COLORS = [
-  "#7c3aed",
-  "#db2777",
-  "#f97316",
+  "#047857",
   "#10b981",
+  "#84cc16",
   "#38bdf8",
   "#fbbf24",
+  "#2dd4bf",
 ];
 
 /** Deterministic pseudo-random so server and client renders always agree. */

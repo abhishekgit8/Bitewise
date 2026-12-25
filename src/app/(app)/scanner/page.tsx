@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { VerdictBadge } from "@/components/ui/RiskBadge";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
+import { UserModeHint } from "@/components/profile/UserModeHint";
 import { getProfile, getRecentScans } from "@/lib/queries";
 
 export default async function ScannerPage() {
@@ -30,6 +31,8 @@ export default async function ScannerPage() {
         title="Scanner"
         description="Scan a grocery barcode for a personalised risk score, pros, cons and allergy alerts."
       />
+
+      <UserModeHint mode={profile.userMode} />
 
       <div className="space-y-5">
         <BarcodeScanner profileIncomplete={profileIncomplete} />

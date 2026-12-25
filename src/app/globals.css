@@ -13,84 +13,94 @@
 .light {
   color-scheme: light;
 
-  /* Ambient page wash */
-  --app-bg: #fdf7f1;
-  --app-glow-1: #ffe0c7;
-  --app-glow-2: #e6d8ff;
+  /* Spring mint wash on crisp white */
+  --app-bg: #f4fdf8;
+  --app-glow-1: #c7f9dd;
+  --app-glow-2: #e6f9c9;
 
   /* Surfaces */
   --surface: #ffffff;
-  --surface-soft: #fff9f4;
-  --surface-muted: #fdf0e4;
-  --line: #f1e2d7;
-  --line-strong: #e2ccbc;
+  --surface-soft: #f3fbf7;
+  --surface-muted: #e9f7f0;
+  --line: #d5ecdf;
+  --line-strong: #b2dcc5;
 
   /* Text */
-  --ink: #241a2e;
-  --ink-soft: #56445f;
-  --ink-muted: #7b6a86;
+  --ink: #0d2a20;
+  --ink-soft: #355a4c;
+  --ink-muted: #5f8072;
 
-  /* Brand gradient: warm violet -> fuchsia -> orange */
-  --brand-1: #7c3aed;
-  --brand-2: #db2777;
-  --brand-3: #f97316;
-  --focus: #7c3aed;
+  /* Brand gradient: deep emerald -> fresh mint -> spring lime */
+  --brand-1: #047857;
+  --brand-2: #059669;
+  --brand-3: #65a30d;
+  /* Darker stops for buttons/surfaces that carry white text. */
+  --brand-button-1: #065f46;
+  --brand-button-2: #047857;
+  --brand-button-3: #0d9488;
+  --focus: #047857;
 
   /* Status (never decorative) */
-  --safe: #10b981;
-  --caution: #f59e0b;
-  --danger: #f43f5e;
-  --safe-soft: #e9fbf1;
+  --safe: #059669;
+  --caution: #d97706;
+  --danger: #e11d48;
+  --safe-soft: #ecfdf5;
   --safe-line: #a7f3d0;
-  --safe-ink: #036b4f;
-  --caution-soft: #fff8e6;
+  --safe-ink: #065f46;
+  --caution-soft: #fffbeb;
   --caution-line: #fde68a;
   --caution-ink: #92400e;
-  --danger-soft: #fff1f3;
+  --danger-soft: #fff1f2;
   --danger-line: #fecdd3;
-  --danger-ink: #b4123d;
+  --danger-ink: #9f1239;
 
-  /* Section accents: one per tab */
-  --nutrition: #ea580c;
-  --nutrition-2: #f59e0b;
-  --nutrition-soft: #fff1e6;
-  --nutrition-ink: #9a3412;
-  --workouts: #e11d48;
-  --workouts-2: #ec4899;
-  --workouts-soft: #fff1f5;
-  --workouts-ink: #9f1239;
-  --interactions: #7c3aed;
-  --interactions-2: #6366f1;
-  --interactions-soft: #f4f0ff;
-  --interactions-ink: #5b21b6;
+  /* Section accents: one per tab, kept fresh and distinct from statuses */
+  --nutrition: #4d7c0f;
+  --nutrition-2: #84cc16;
+  --nutrition-soft: #f7fee7;
+  --nutrition-ink: #3f6212;
+  --workouts: #0369a1;
+  --workouts-2: #38bdf8;
+  --workouts-soft: #eff8ff;
+  --workouts-ink: #075985;
+  --interactions: #047857;
+  --interactions-2: #10b981;
+  --interactions-soft: #ecfdf5;
+  --interactions-ink: #065f46;
   --scanner: #0d9488;
-  --scanner-2: #14b8a6;
-  --scanner-soft: #e9fbf7;
+  --scanner-2: #2dd4bf;
+  --scanner-soft: #effcf9;
   --scanner-ink: #115e59;
-  --trackers: #0284c7;
-  --trackers-2: #06b6d4;
-  --trackers-soft: #eaf7fe;
-  --trackers-ink: #075985;
+  --trackers: #2563eb;
+  --trackers-2: #60a5fa;
+  --trackers-soft: #eff6ff;
+  --trackers-ink: #1e40af;
 }
 
 .dark {
   color-scheme: dark;
 
-  --app-bg: #0f0a1f;
-  --app-glow-1: #2a1046;
-  --app-glow-2: #141c4a;
+  --app-bg: #06140f;
+  --app-glow-1: #0b3b2a;
+  --app-glow-2: #142e45;
 
-  --surface: #191132;
-  --surface-soft: #1e1639;
-  --surface-muted: #251a45;
-  --line: #332659;
-  --line-strong: #4a3775;
+  --surface: #0c1f18;
+  --surface-soft: #0f261d;
+  --surface-muted: #163327;
+  --line: #1f4033;
+  --line-strong: #2c5744;
 
-  --ink: #f8f4ff;
-  --ink-soft: #cfc4e8;
-  --ink-muted: #a89bc9;
+  --ink: #effcf5;
+  --ink-soft: #c4e3d5;
+  --ink-muted: #91b3a4;
 
-  --focus: #c4b5fd;
+  --brand-1: #6ee7b7;
+  --brand-2: #34d399;
+  --brand-3: #a3e635;
+  --brand-button-1: #065f46;
+  --brand-button-2: #047857;
+  --brand-button-3: #0f766e;
+  --focus: #6ee7b7;
 
   --safe: #34d399;
   --caution: #fbbf24;
@@ -105,26 +115,26 @@
   --danger-line: #6b1229;
   --danger-ink: #fda4af;
 
-  --nutrition: #fb923c;
-  --nutrition-2: #fbbf24;
-  --nutrition-soft: #2b1608;
-  --nutrition-ink: #fdba74;
-  --workouts: #fb7185;
-  --workouts-2: #f472b6;
-  --workouts-soft: #2c0a17;
-  --workouts-ink: #fda4af;
-  --interactions: #a78bfa;
-  --interactions-2: #818cf8;
-  --interactions-soft: #1d1440;
-  --interactions-ink: #c4b5fd;
+  --nutrition: #a3e635;
+  --nutrition-2: #bef264;
+  --nutrition-soft: #17260a;
+  --nutrition-ink: #bef264;
+  --workouts: #38bdf8;
+  --workouts-2: #7dd3fc;
+  --workouts-soft: #082333;
+  --workouts-ink: #7dd3fc;
+  --interactions: #34d399;
+  --interactions-2: #6ee7b7;
+  --interactions-soft: #06281f;
+  --interactions-ink: #6ee7b7;
   --scanner: #2dd4bf;
   --scanner-2: #5eead4;
   --scanner-soft: #04231f;
   --scanner-ink: #5eead4;
-  --trackers: #38bdf8;
-  --trackers-2: #22d3ee;
-  --trackers-soft: #04202e;
-  --trackers-ink: #7dd3fc;
+  --trackers: #60a5fa;
+  --trackers-2: #93c5fd;
+  --trackers-soft: #0b1f3a;
+  --trackers-ink: #93c5fd;
 }
 
 /* Each screen opts into its accent with data-accent="...". */
@@ -133,21 +143,21 @@
   --accent-2: var(--nutrition-2);
   --accent-soft: var(--nutrition-soft);
   --accent-ink: var(--nutrition-ink);
-  --accent-strong: #c2410c;
+  --accent-strong: #3f6212;
 }
 [data-accent="workouts"] {
   --accent: var(--workouts);
   --accent-2: var(--workouts-2);
   --accent-soft: var(--workouts-soft);
   --accent-ink: var(--workouts-ink);
-  --accent-strong: #be123c;
+  --accent-strong: #075985;
 }
 [data-accent="interactions"] {
   --accent: var(--interactions);
   --accent-2: var(--interactions-2);
   --accent-soft: var(--interactions-soft);
   --accent-ink: var(--interactions-ink);
-  --accent-strong: #6d28d9;
+  --accent-strong: #065f46;
 }
 [data-accent="scanner"] {
   --accent: var(--scanner);
@@ -161,20 +171,20 @@
   --accent-2: var(--trackers-2);
   --accent-soft: var(--trackers-soft);
   --accent-ink: var(--trackers-ink);
-  --accent-strong: #0369a1;
+  --accent-strong: #1d4ed8;
 }
 /* Neutral default so components always resolve --accent. */
 :root,
 .light {
   --accent: var(--brand-1);
   --accent-2: var(--brand-2);
-  --accent-soft: #f4f0ff;
-  --accent-ink: #5b21b6;
-  --accent-strong: #6d28d9;
+  --accent-soft: #ecfdf5;
+  --accent-ink: #065f46;
+  --accent-strong: #047857;
 }
 .dark {
-  --accent-soft: #1d1440;
-  --accent-ink: #c4b5fd;
+  --accent-soft: #06281f;
+  --accent-ink: #6ee7b7;
 }
 
 @theme inline {
@@ -206,17 +216,17 @@
 }
 
 @theme {
-  /* Violet brand scale. Decorative only — status keeps its own hues. */
-  --color-brand-50: #f5f3ff;
-  --color-brand-100: #ede9fe;
-  --color-brand-200: #ddd6fe;
-  --color-brand-300: #c4b5fd;
-  --color-brand-400: #a78bfa;
-  --color-brand-500: #8b5cf6;
-  --color-brand-600: #7c3aed;
-  --color-brand-700: #6d28d9;
-  --color-brand-800: #5b21b6;
-  --color-brand-900: #4c1d95;
+  /* Spring mint / emerald brand scale. Decorative only — status keeps its own hues. */
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
 
   /* Twilight surfaces for the AI sleeping card. */
   --color-twilight-700: #312e81;
@@ -227,10 +237,10 @@
   --radius-tile: 1.25rem;
 
   --shadow-soft:
-    0 1px 2px rgb(36 26 46 / 0.05), 0 16px 40px -22px rgb(36 26 46 / 0.28);
+    0 1px 2px rgb(6 40 28 / 0.05), 0 16px 40px -22px rgb(6 40 28 / 0.24);
   --shadow-lift:
-    0 2px 6px rgb(36 26 46 / 0.06), 0 28px 56px -28px rgb(36 26 46 / 0.36);
-  --shadow-glow: 0 18px 44px -18px rgb(124 58 237 / 0.45);
+    0 2px 6px rgb(6 40 28 / 0.06), 0 28px 56px -28px rgb(6 40 28 / 0.32);
+  --shadow-glow: 0 18px 44px -18px rgb(4 120 87 / 0.4);
 }
 
 @layer base {
@@ -344,9 +354,9 @@
   .brand-surface {
     background-image: linear-gradient(
       135deg,
-      var(--brand-1),
-      var(--brand-2) 55%,
-      var(--brand-3)
+      var(--brand-button-1),
+      var(--brand-button-2) 55%,
+      var(--brand-button-3)
     );
   }
 

@@ -1,13 +1,18 @@
 # BiteWise
 
-A multi-user **personal health, nutrition and safety PWA**. Track meals,
-workouts and supplements; check food against your medications and allergies;
-scan grocery barcodes for a personalised risk score.
+A multi-user **personal health, nutrition and safety PWA** with a crisp
+spring-mint and white interface. Track meals, workouts and supplements; check
+food against your medications and allergies; scan grocery barcodes for a
+personalised risk score.
 
 Built with Next.js (App Router), TypeScript (strict), Tailwind CSS, Prisma +
 Postgres/pgvector, Upstash Redis and an ordered AI fallback chain across Groq,
 NVIDIA NIM and OpenRouter. Designed for Vercel serverless, so every route is
 stateless and every query is scoped to the signed-in user.
+
+Sign in with **Google or email + password**, pick a **user mode** (normal,
+medication-taking or supplement-taking), and manage everything from a dedicated
+`/profile` screen. Sessions are database-backed and roll for 60 days.
 
 > AI-assisted informational guidance, **not medical advice**. Always consult
 > your doctor or pharmacist. When the AI is unsure it returns `CAUTION`, never
@@ -247,6 +252,32 @@ Paste the client ID/secret into `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`. Until
 then the login page renders, but shows a banner that Google OAuth is not
 configured and the button cannot complete sign-in.
 
+### Email + password accounts and profiles
+
+Email/password sign-up and sign-in are built in (`/signup`, `/login`) with no
+extra environment variables:
+
+- Passwords are hashed with Node's built-in `scrypt`
+  (`scrypt$N$r$p$salt$hash`) and compared with `timingSafeEqual`.
+- `/api/auth/signup` and `/api/auth/login` create a normal Auth.js-compatible
+  database `Session` row (`60` days, rolled in the app shell) and set the
+  HTTP-only `authjs.session-token` / `__secure-authjs.session-token` cookie.
+  `/api/auth/logout` deletes the session row and clears both cookies.
+- `/profile` edits your display name, height, weight, user mode
+  (`Normal user`, `Medication-taking user`, `Supplement-taking user`) and the
+  safety profile (medications, allergies, sensitivities). Saving recomputes
+  `profileHash`; changing weight also appends a `WeightLog` entry.
+- After the first sign-in a one-time mode picker is shown. The choice is saved
+  on `HealthProfile.userMode` and surfaced in the shell and AI-check hints.
+- **Run the new migration** `20261225000000_add_password_and_profile_mode`
+  with `npm run db:deploy` (or `npm run db:migrate` in development) before
+  using the new profile fields.
+
+The landing page is rendered at `/` for visitors and the dashboard is rendered
+there for signed-in users; `/login` and `/signup` redirect signed-in users to
+`/`. Email/password needs no Google credentials, so the app remains fully
+usable with placeholder Google keys.
+
 ### Scripts
 
 | Script | What it does |
@@ -450,7 +481,8 @@ prisma/
 ├── schema.prisma
 └── migrations/
     ├── 20261206000000_init/
-    └── 20261206010000_add_profile_goals/
+    ├── 20261206010000_add_profile_goals/
+    └── 20261225000000_add_password_and_profile_mode/
 ```
 
 ---
@@ -731,6 +763,30 @@ from the sketch.
     errors can contain request URLs; only PASS/FAIL lines are printed. Live
     cache keys are deleted, breaker keys expire in 5 s, and rate-limit keys
     expire with the one-hour window.
+51. **Email/password sessions reuse the database session source of truth.**
+    Auth.js `Credentials` in the installed beta always writes a JWT session, so
+    the email routes create Prisma `Session` rows and cookies that Auth.js reads
+    and rolls identically to Google sign-ins. Passwords use built-in `scrypt`
+    with per-user salt and `timingSafeEqual`; no new dependency was added.
+52. **User modes and body metrics live on `HealthProfile`.** `userMode` is
+    nullable so first login can show a one-time mode gate; saving any profile
+    change recomputes `profileHash` from the normalized safety lists. A changed
+    `weightKg` also appends a `WeightLog` so the Trackers chart reflects it.
+53. **Root is a role-aware route.** `src/app/page.tsx` renders the public
+    landing page when unauthenticated and the authenticated dashboard + shell
+    when signed in; the old `(app)/page.tsx` was removed to avoid a route
+    conflict. Signed-in users on `/login` or `/signup` are redirected to `/`.
+54. **Spring-mint theme tokens stay semantic.** Light/dark CSS variables were
+    tuned to high-contrast mint on white, while the twilight tokens remain
+    reserved for `AiSleepingState`. Primary buttons use darker button gradient
+    stops so white text keeps AA contrast.
+55. **Camera scanning is explicit and disposable.** The scanner lists cameras
+    via `Html5Qrcode.getCameras()`, defaults to a labeled rear camera when
+    present, lets the user switch devices, serializes stop/clear before starting
+    another stream, uses a fresh reader node per attempt, and frees the camera on
+    stop, unmount, camera switch and `visibilitychange`. Every failure (HTTPS,
+    permission, missing/busy camera) shows recovery copy and a Retry button while
+    manual barcode entry stays available.
 
 ---
 
@@ -750,7 +806,9 @@ from the sketch.
 4. **Database:** Neon includes pgvector. Apply migrations once against the
    production database with `npx prisma migrate deploy` (run it from a machine
    with `DATABASE_URL` and `DIRECT_URL` set, or add a deploy step). The initial
-   migration runs `CREATE EXTENSION vector` and creates the HNSW cosine index.
+   migration runs `CREATE EXTENSION vector` and creates the HNSW cosine index;
+   `20261225000000_add_password_and_profile_mode` adds `passwordHash`, `userMode`,
+   `heightCm` and `weightKg`.
 5. **Cache + AI:** create an Upstash Redis database and copy its REST URL/token.
    Set the provider keys you want (`GROQ_API_KEY`, `NVIDIA_API_KEY`,
    `OPENROUTER_API_KEY`) and put the same ordering you benchmarked into
@@ -766,10 +824,17 @@ from the sketch.
    `Permissions-Policy: camera=(self)` header is already set in
    `next.config.ts`.
 8. **Smoke-test after the first deploy:**
+   - `/` → landing page for visitors; `/signup` → create an email/password
+     account, pick a user mode, and confirm the dashboard appears at `/`.
+   - Reopen the browser/PWA and confirm the session still persists; sign out
+     and confirm the spinner + redirect to `/login?loggedOut=1`.
    - `/login` → Google sign-in, then confirm the session survives a browser
      restart (60-day rolling cookie).
-   - `/scanner` → camera permission prompt + manual barcode entry for
-     `3017620422003`.
+   - `/profile` → change display name, height/weight, mode and a safety field;
+     confirm `profileHash` changes and the new weight appears in Trackers.
+   - `/scanner` → camera permission prompt, camera picker when multiple
+     cameras exist, manual barcode entry for `3017620422003`, and camera
+     cleanup when switching tabs/cameras.
    - `/interactions` → a text check, then repeat it and confirm the `Cached`
      pill.
    - DevTools → Application → Manifest shows 192/512/maskable icons and the

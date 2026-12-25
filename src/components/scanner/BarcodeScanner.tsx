@@ -2,14 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Html5Qrcode as Html5QrcodeType } from "html5-qrcode";
+import type {
+  CameraDevice,
+  Html5Qrcode as Html5QrcodeType,
+} from "html5-qrcode";
 import {
   Barcode,
   Camera,
+  CameraOff,
   CheckCircle2,
   ImageOff,
   Loader2,
   Plus,
+  RotateCcw,
   ScanLine,
   ShieldAlert,
   ShieldCheck,
@@ -74,6 +79,38 @@ function normalizeCode(raw: string): string | null {
 function digitsFromScan(raw: string): string | null {
   const digits = raw.replace(/\D/g, "");
   return normalizeCode(digits);
+}
+
+/** Prefer a saved choice, then a rear-facing camera, then the last device. */
+function chooseCamera(
+  cameras: CameraDevice[],
+  preferredId: string,
+): CameraDevice | null {
+  if (cameras.length === 0) return null;
+  const saved = cameras.find((camera) => camera.id === preferredId);
+  if (saved) return saved;
+  const rear = cameras.find((camera) =>
+    /back|rear|environment|facing back/i.test(camera.label),
+  );
+  if (rear) return rear;
+  return cameras.length > 1 ? cameras[cameras.length - 1] : cameras[0];
+}
+
+function describeCameraFailure(cause: unknown): string {
+  const name = cause instanceof Error ? cause.name : "";
+  const detail = `${name} ${
+    cause instanceof Error ? cause.message : String(cause ?? "")
+  }`.toLowerCase();
+  if (/notallowed|permission|denied/.test(detail)) {
+    return "Camera permission is blocked. Allow camera access for this site in your browser settings, then tap Retry. You can type the barcode below meanwhile.";
+  }
+  if (/notfound|no camera|devicesnotfound/.test(detail)) {
+    return "No camera was found on this device. Type the barcode below instead.";
+  }
+  if (/notreadable|in use|could not start|trackstart|concurrent/.test(detail)) {
+    return "Your camera is busy in another app or tab. Close it, then tap Retry — or type the barcode below.";
+  }
+  return "Couldn't start the camera. Allow camera access (HTTPS or localhost) and check that no other app is using it, then tap Retry — or type the barcode below.";
 }
 
 function ProductData({ product }: { product: BarcodeProduct }) {
@@ -233,13 +270,38 @@ export function BarcodeScanner({
   const [view, setView] = useState<View>({ kind: "idle" });
   const [manualCode, setManualCode] = useState("");
   const [scanError, setScanError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameras, setCameras] = useState<CameraDevice[]>([]);
+  const [cameraId, setCameraId] = useState("");
+  const [readerId, setReaderId] = useState(READER_ID);
   const [logging, setLogging] = useState(false);
   const [logged, setLogged] = useState(false);
   const [logError, setLogError] = useState<string | null>(null);
 
-  const scannerRef = useRef<Html5QrcodeType | null>(null);
+  const readerSeq = useRef(0);
+  const cameraIdRef = useRef("");
+  const stopChainRef = useRef<Promise<void>>(Promise.resolve());
   const lookupRef = useRef<(raw: string) => void>(() => {});
+
+  const freshReaderId = useCallback(() => {
+    readerSeq.current += 1;
+    return `${READER_ID}-${readerSeq.current}`;
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    setScanning(false);
+    setCameraStarting(false);
+  }, []);
+
+  const startCamera = useCallback(() => {
+    setReaderId(freshReaderId());
+    setScanError(null);
+    setCameraError(null);
+    setCameraStarting(true);
+    setScanning(true);
+  }, [freshReaderId]);
 
   const lookup = useCallback(async (raw: string) => {
     const code = normalizeCode(raw);
@@ -293,59 +355,164 @@ export function BarcodeScanner({
   }, [lookup]);
 
   // Start/stop html5-qrcode. The library is imported dynamically so it never
-  // reaches the server bundle or the initial page load.
+  // reaches the server bundle or the initial page load. The effect restarts
+  // when the camera changes or the user retries; cleanup stops every track.
   useEffect(() => {
     if (!scanning) return;
     let cancelled = false;
     let handled = false;
+    let instance: Html5QrcodeType | null = null;
+    // `cameraStarting` is toggled by the event handlers that start/stop the
+    // stream; this effect only drives the external camera API.
+
+    // Serialize shutdowns so a new stream starts after the previous camera
+    // has actually been released. Each attempt also gets its own reader node.
+    const queueStop = (reader: Html5QrcodeType) => {
+      const shutdown = (async () => {
+        try {
+          if (reader.isScanning) {
+            await reader.stop().catch(() => undefined);
+          }
+        } catch {
+          // Stopping an already-stopped reader is harmless.
+        }
+        try {
+          reader.clear();
+        } catch {
+          // Element may already be gone after navigation.
+        }
+      })();
+      stopChainRef.current = stopChainRef.current.then(
+        () => shutdown,
+        () => shutdown,
+      );
+    };
+
+    const fail = (message: string) => {
+      if (cancelled) return;
+      setCameraError(message);
+      setCameraStarting(false);
+      setScanning(false);
+    };
 
     void (async () => {
+      if (typeof window !== "undefined") {
+        if (!window.isSecureContext) {
+          fail(
+            "Camera access needs a secure connection (HTTPS or localhost). You can still type the barcode below.",
+          );
+          return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          fail(
+            "This browser doesn't expose a camera here. Type the barcode below instead.",
+          );
+          return;
+        }
+      }
+
       try {
         const { Html5Qrcode } = await import("html5-qrcode");
         if (cancelled) return;
-        const instance = new Html5Qrcode(READER_ID);
-        scannerRef.current = instance;
-        await instance.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 250, height: 150 } },
-          (decoded: string) => {
-            if (handled) return;
-            handled = true;
-            setScanning(false);
-            const digits = digitsFromScan(decoded);
-            if (!digits) {
-              setScanError(
-                "That code isn't a product barcode. Try the manual entry.",
-              );
-              return;
-            }
-            lookupRef.current(digits);
-          },
-          () => {
-            // Per-frame decode misses are normal; ignore them.
-          },
-        );
-      } catch {
+        await stopChainRef.current;
         if (cancelled) return;
-        setScanError(
-          "Couldn't start the camera. Allow camera access (HTTPS or localhost), or type the barcode below.",
+
+        let available: CameraDevice[] = [];
+        try {
+          available = await Html5Qrcode.getCameras();
+        } catch (cause) {
+          fail(describeCameraFailure(cause));
+          return;
+        }
+        if (cancelled) return;
+
+        setCameras(available);
+        if (available.length === 0) {
+          fail("No camera was found on this device. Type the barcode below instead.");
+          return;
+        }
+
+        const chosen = chooseCamera(available, cameraIdRef.current);
+        if (!chosen) {
+          fail("No camera was found on this device. Type the barcode below instead.");
+          return;
+        }
+        if (cameraIdRef.current !== chosen.id) {
+          cameraIdRef.current = chosen.id;
+          setCameraId(chosen.id);
+        }
+
+        const reader = new Html5Qrcode(readerId, { verbose: false });
+        instance = reader;
+
+        try {
+          await reader.start(
+            { deviceId: { exact: chosen.id } },
+            { fps: 10, qrbox: { width: 250, height: 150 } },
+            (decoded: string) => {
+              if (handled || cancelled) return;
+              handled = true;
+              stopCamera();
+              const digits = digitsFromScan(decoded);
+              if (!digits) {
+                setScanError(
+                  "That code isn't a product barcode. Try manual entry below.",
+                );
+                return;
+              }
+              lookupRef.current(digits);
+            },
+            () => {
+              // Per-frame decode misses are normal; ignore them.
+            },
+          );
+        } catch (cause) {
+          if (cancelled) {
+            queueStop(reader);
+            return;
+          }
+          try {
+            reader.clear();
+          } catch {
+            // Reader element may not have been created yet.
+          }
+          if (instance === reader) instance = null;
+          fail(describeCameraFailure(cause));
+          return;
+        }
+
+        if (cancelled) {
+          queueStop(reader);
+          return;
+        }
+        setCameraStarting(false);
+      } catch {
+        fail(
+          "Couldn't load the camera scanner. Check your connection, retry, or type the barcode below.",
         );
-        setScanning(false);
       }
     })();
 
     return () => {
       cancelled = true;
-      const current = scannerRef.current;
-      scannerRef.current = null;
-      if (current) {
-        current
-          .stop()
-          .catch(() => undefined)
-          .finally(() => current.clear());
+      if (instance) {
+        queueStop(instance);
+        instance = null;
       }
     };
-  }, [scanning]);
+  }, [scanning, readerId, stopCamera]);
+
+  // Free the camera when the installed app is backgrounded or the tab is hidden.
+  useEffect(() => {
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        stopCamera();
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [stopCamera]);
 
   async function logToNutrition(product: BarcodeProduct) {
     const perServing = product.nutrition.perServing;
@@ -414,39 +581,83 @@ export function BarcodeScanner({
         </p>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {scanning ? (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setScanning(false)}
-          >
+          <Button type="button" variant="secondary" onClick={stopCamera}>
             <X className="size-4" aria-hidden="true" />
             Stop camera
           </Button>
         ) : (
-          <Button
-            type="button"
-            variant="accent"
-            onClick={() => {
-              setScanError(null);
-              setScanning(true);
-            }}
-          >
+          <Button type="button" variant="accent" onClick={startCamera}>
             <Camera className="size-4" aria-hidden="true" />
-            Scan with camera
+            {cameraError ? "Try camera again" : "Scan with camera"}
           </Button>
         )}
+
+        {scanning && cameras.length > 1 ? (
+          <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-ink-soft sm:flex-none">
+            <span className="shrink-0">Camera</span>
+            <select
+              value={cameraId}
+              disabled={cameraStarting}
+              onChange={(event) => {
+                const nextId = event.target.value;
+                cameraIdRef.current = nextId;
+                setCameraId(nextId);
+                setCameraError(null);
+                setCameraStarting(true);
+                setReaderId(freshReaderId());
+              }}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-2.5 text-sm font-medium text-ink shadow-sm disabled:opacity-60 sm:max-w-56"
+            >
+              {cameras.map((camera, index) => (
+                <option key={camera.id} value={camera.id}>
+                  {camera.label || `Camera ${index + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
+
+      {cameraError ? (
+        <div
+          role="alert"
+          className="status-danger animate-pop mt-3 rounded-2xl border p-4"
+        >
+          <p className="flex items-start gap-2 text-sm font-medium leading-6">
+            <CameraOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {cameraError}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            onClick={startCamera}
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
+            Retry camera
+          </Button>
+        </div>
+      ) : null}
 
       {scanning ? (
         <div className="mt-3">
           <div
-            id={READER_ID}
+            key={readerId}
+            id={readerId}
             className="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-black"
           />
-          <p className="mt-2 text-center text-xs text-ink-muted">
-            Hold the barcode steady inside the frame.
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-muted">
+            {cameraStarting ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                Starting camera… allow access if your browser asks.
+              </>
+            ) : (
+              "Hold the barcode steady inside the frame."
+            )}
           </p>
         </div>
       ) : null}

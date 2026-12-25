@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { computeProfileHash } from "@/lib/profileHash";
 import { DEFAULT_GOALS, type Goals } from "@/lib/schemas";
 import { addUtcDays, dateKey, lastDayKeys, startOfUtcDay } from "@/lib/dates";
+import type { UserMode } from "@/lib/userMode";
 
 /** Hash of an empty safety profile; used when a profile row is first created. */
 export const EMPTY_PROFILE_HASH = computeProfileHash({
@@ -32,7 +33,15 @@ export type ProfileSnapshot = {
   allergies: string[];
   sensitivities: string[];
   profileHash: string;
+  userMode: UserMode | null;
+  heightCm: number | null;
+  weightKg: number | null;
   goals: Goals;
+};
+
+export type UserDetails = {
+  name: string | null;
+  email: string | null;
 };
 
 export async function getProfile(userId: string): Promise<ProfileSnapshot> {
@@ -42,6 +51,9 @@ export async function getProfile(userId: string): Promise<ProfileSnapshot> {
     allergies: profile.allergies,
     sensitivities: profile.sensitivities,
     profileHash: profile.profileHash,
+    userMode: profile.userMode,
+    heightCm: profile.heightCm,
+    weightKg: profile.weightKg,
     goals: {
       calorieGoal: profile.calorieGoal,
       proteinGoal: profile.proteinGoal,
@@ -50,6 +62,20 @@ export async function getProfile(userId: string): Promise<ProfileSnapshot> {
       hydrationGoalMl: profile.hydrationGoalMl,
     },
   };
+}
+
+/** Just the selected mode, used by the app shell to decide whether to prompt. */
+export async function getUserMode(userId: string): Promise<UserMode | null> {
+  const profile = await ensureProfile(userId);
+  return profile.userMode;
+}
+
+export async function getUserDetails(userId: string): Promise<UserDetails> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true, email: true },
+  });
+  return { name: user?.name ?? null, email: user?.email ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -455,6 +481,7 @@ export async function getTrackerSnapshot(
 export type DashboardSnapshot = {
   totals: MacroTotals;
   goals: Goals;
+  userMode: UserMode | null;
   hydration: { todayMl: number; goalMl: number };
   supplements: { taken: number; total: number };
   lastWorkout: WorkoutLogDto | null;
@@ -523,6 +550,7 @@ export async function getDashboardSnapshot(
       fatGoal: profile.fatGoal,
       hydrationGoalMl: profile.hydrationGoalMl,
     },
+    userMode: profile.userMode,
     hydration: {
       todayMl: waterToday._sum.amountMl ?? 0,
       goalMl: profile.hydrationGoalMl,

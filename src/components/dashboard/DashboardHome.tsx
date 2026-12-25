@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import {
   Droplets,
   Dumbbell,
@@ -9,11 +8,11 @@ import {
   Sparkles,
   UtensilsCrossed,
 } from "lucide-react";
-import { auth } from "@/auth";
 import { BentoCard } from "@/components/ui/BentoCard";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Ring } from "@/components/ui/Ring";
-import { getDashboardSnapshot } from "@/lib/queries";
+import type { DashboardSnapshot } from "@/lib/queries";
+import { USER_MODE_META } from "@/lib/userMode";
 
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -40,12 +39,13 @@ function workoutSummary(log: {
   return parts.join(" · ") || "Logged";
 }
 
-export default async function HomePage() {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-
-  const snapshot = await getDashboardSnapshot(session.user.id);
-  const firstName = session.user.name?.trim().split(/\s+/)[0];
+export function DashboardHome({
+  snapshot,
+  firstName,
+}: {
+  snapshot: DashboardSnapshot;
+  firstName?: string;
+}) {
   const supplementRatio =
     snapshot.supplements.total > 0
       ? snapshot.supplements.taken / snapshot.supplements.total
@@ -54,6 +54,9 @@ export default async function HomePage() {
     snapshot.hydration.goalMl - snapshot.hydration.todayMl,
     0,
   );
+  const modeMeta = snapshot.userMode
+    ? USER_MODE_META[snapshot.userMode]
+    : null;
 
   return (
     <div className="mx-auto w-full max-w-5xl py-8">
@@ -77,8 +80,7 @@ export default async function HomePage() {
         <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
           {firstName ? (
             <>
-              Hey {firstName}, here&apos;s{" "}
-              <span className="brand-text">today</span>.
+              Hey {firstName}, here&apos;s <span className="brand-text">today</span>.
             </>
           ) : (
             <>
@@ -90,6 +92,12 @@ export default async function HomePage() {
           A snapshot of nutrition, movement and recovery. Tap any card to log
           more.
         </p>
+        {modeMeta ? (
+          <p className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800 dark:border-brand-800 dark:bg-brand-900/35 dark:text-brand-200">
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
+            {modeMeta.label} · {modeMeta.checkHint}
+          </p>
+        ) : null}
       </header>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

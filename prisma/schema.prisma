@@ -23,6 +23,8 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
+  /// scrypt hash for email/password sign-in. Null for OAuth-only accounts.
+  passwordHash  String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -84,22 +86,32 @@ model VerificationToken {
 // Safety profile
 // ---------------------------------------------------------------------------
 
+enum UserMode {
+  NORMAL
+  MEDICATION
+  SUPPLEMENT
+}
+
 model HealthProfile {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  medications   String[] @default([])
-  allergies     String[] @default([])
-  sensitivities String[] @default([])
-  profileHash   String   @default("")
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  medications   String[]  @default([])
+  allergies     String[]  @default([])
+  sensitivities String[]  @default([])
+  profileHash   String    @default("")
+  /// Chosen after first login; null prompts the user to pick a mode.
+  userMode      UserMode?
+  heightCm      Float?
+  weightKg      Float?
   /// Daily nutrition targets. Editable from the Nutrition tab.
-  calorieGoal   Int      @default(2000)
-  proteinGoal   Int      @default(120)
-  carbsGoal     Int      @default(250)
-  fatGoal       Int      @default(70)
+  calorieGoal   Int       @default(2000)
+  proteinGoal   Int       @default(120)
+  carbsGoal     Int       @default(250)
+  fatGoal       Int       @default(70)
   /// Daily water target, in millilitres.
-  hydrationGoalMl Int    @default(2500)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  hydrationGoalMl Int     @default(2500)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
